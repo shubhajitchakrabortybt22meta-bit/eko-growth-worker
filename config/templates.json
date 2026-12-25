@@ -1,0 +1,24 @@
+{
+  "_about": "Pre-approved WhatsApp templates. The worker fills in numbers only; it never writes free text to a shop. Written in Hindi (Roman script) for the prototype; real ones would be approved in Punjabi and Hindi.",
+
+  "device_help": {
+    "text": "Namaste ji, pichle hafte aapke Aadhaar withdrawals mein kaafi transactions fail hue ({failure_rate} fail). Aksar fingerprint device ki RD service renew karne ya sensor saaf karne se theek ho jaata hai. Madad chahiye to HELP likhiye, hamari team call karegi.",
+    "english": "Many of your Aadhaar withdrawals failed last week ({failure_rate}). Renewing the device's RD service or cleaning the sensor usually fixes it. Reply HELP and our team will call."
+  },
+  "earnings_reminder": {
+    "text": "Namaste ji, aap Eko se aam taur par har mahine lagbhag {usual_month} kamaate the. Kya kuch badla hai? Koi dikkat ho to HELP likhiye, hum call karenge.",
+    "english": "You usually earned about {usual_month} a month with Eko. Has something changed? Reply HELP and we'll call."
+  },
+  "incentive_offer": {
+    "text": "Namaste ji, agle 30 din aapko Aadhaar withdrawal aur money transfer par extra commission milega. Details ke liye HELP likhiye.",
+    "english": "For the next 30 days you'll get extra commission on Aadhaar withdrawals and money transfers. Reply HELP for details."
+  },
+  "product_offer": {
+    "text": "Namaste ji, aapke jaise dukaandar {product} se har mahine lagbhag {typical_month} kamaate hain. Aap bhi shuru karna chahein to START likhiye. Hamari team setup aur KYC mein madad karegi.",
+    "english": "Shops like yours earn about {typical_month} a month from {product}. Reply START to begin; our team will help with setup and KYC."
+  },
+  "kyc_reminder": {
+    "text": "Namaste ji, aapke Aadhaar (AePS) counter par {days_since} din se koi transaction nahi hua. RBI ke niyam ke anusaar 90 din tak transaction na ho to dobara KYC karna padta hai. Koi dikkat ho to HELP likhiye.",
+    "english": "Your AePS counter has had no transaction for {days_since} days. Under RBI rules, 90 days without a transaction means KYC must be done again. Reply HELP if something is wrong."
+  }
+}

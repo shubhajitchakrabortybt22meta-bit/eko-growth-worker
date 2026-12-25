@@ -1,0 +1,21 @@
+{
+  "_about": "Limits the harness enforces on every action, whatever the diagnosis or the AI says.",
+
+  "_never": [
+    "Move money, pay incentives or refunds on its own (incentives need a person's approval)",
+    "Decide or change KYC, credit or consent",
+    "Send WhatsApp to a shop that hasn't consented or has opted out",
+    "Contact shops in a district whose data looks broken",
+    "Send the same action twice for the same reason on the same day"
+  ],
+
+  "whatsapp_needs_status": "consented",
+  "max_whatsapp_per_shop_per_7_days": 1,
+  "max_actions_per_shop_per_day": 2,
+  "_about_caps": "Team capacity per day. Going over means the action waits for tomorrow, most valuable shops first.",
+  "daily_caps": {"whatsapp": 80, "call": 15, "field_visit": 6, "opportunity_messages": 10, "approval_requests": 15},
+  "min_confidence_to_act_on_cause": 0.6,
+  "big_shop_monthly_rupees": 10000,
+  "whatsapp_timeout_chance": 0.08,
+  "max_retries": 2
+}

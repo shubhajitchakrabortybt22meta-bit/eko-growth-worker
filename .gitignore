@@ -1,0 +1,7 @@
+# Generated files: rebuild with `python -m src.simulator`
+data/*.db
+data/*.json
+reports/
+__pycache__/
+*.pyc
+.env

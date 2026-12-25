@@ -1,0 +1,17 @@
+{
+  "_about": "Which brain diagnoses the shops. 'rules' needs no internet or key. 'gemini' needs GEMINI_API_KEY in a .env file. Check model names with: python -m src.llm --list-models",
+
+  "diagnoser": "rules",
+  "_about_reply_reader": "Who reads shop replies: 'rules', 'gemini', or null (same as the diagnoser). The rules vs Gemini test (docs/model-comparison.md) found Gemini reads mixed Hindi/Punjabi/English replies far better (20 of 23 vs 6 of 23) but guesses causes it can't see when diagnosing. Recommended with a key: diagnoser 'rules' + reply_reader 'gemini'. Left null here so the project runs the same for anyone without a key.",
+  "reply_reader": null,
+  "gemini": {
+    "model": "gemini-3.5-flash-lite",
+    "stronger_model": "gemini-3.8-flash",
+    "api_key_env": "GEMINI_API_KEY",
+    "timeout_seconds": 40,
+    "max_attempts": 2,
+    "_about_price": "Fill in from Google's pricing page to see cost per shop. Left empty on purpose so we don't guess.",
+    "usd_per_million_input_tokens": null,
+    "usd_per_million_output_tokens": null
+  }
+}

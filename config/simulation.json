@@ -1,0 +1,62 @@
+{
+  "_about": "Settings for the fake shop network. All numbers here are assumptions for a prototype, not Eko's real figures. Eko's real commission rates are private.",
+
+  "seed": 7,
+  "start_date": "2026-06-24",
+  "history_days": 180,
+
+  "districts": {
+    "Amritsar":   {"weight": 0.22, "area_mix": {"urban": 0.6, "semi_urban": 0.3, "rural": 0.1}},
+    "Ludhiana":   {"weight": 0.18, "area_mix": {"urban": 0.7, "semi_urban": 0.2, "rural": 0.1}, "dmt_boost": 2.0},
+    "Tarn Taran": {"weight": 0.14, "area_mix": {"urban": 0.1, "semi_urban": 0.3, "rural": 0.6}},
+    "Gurdaspur":  {"weight": 0.14, "area_mix": {"urban": 0.2, "semi_urban": 0.5, "rural": 0.3}},
+    "Sangrur":    {"weight": 0.14, "area_mix": {"urban": 0.1, "semi_urban": 0.3, "rural": 0.6}},
+    "Bathinda":   {"weight": 0.12, "area_mix": {"urban": 0.3, "semi_urban": 0.4, "rural": 0.3}}
+  },
+
+  "_about_base_daily_txns": "Average successful transactions per day for a medium shop. Rural shops do more Aadhaar withdrawals; Ludhiana has many migrant workers, so more money transfers.",
+  "base_daily_txns": {
+    "urban":      {"aeps": 4, "dmt": 3, "bbps": 3, "recharge": 6},
+    "semi_urban": {"aeps": 6, "dmt": 2, "bbps": 2, "recharge": 5},
+    "rural":      {"aeps": 9, "dmt": 1, "bbps": 1, "recharge": 3}
+  },
+  "segment_size": {"small": 0.35, "medium": 1.0, "large": 3.5},
+  "segment_weights": {"small": 0.5, "medium": 0.35, "large": 0.15},
+  "paid_plan_chance": {"small": 0.05, "medium": 0.2, "large": 0.5},
+  "paid_plan_fee_rupees": 499,
+
+  "products": {
+    "aeps":     {"avg_ticket_rupees": 2500, "commission_per_txn_rupees": 8},
+    "dmt":      {"avg_ticket_rupees": 4200, "commission_percent": 0.4},
+    "bbps":     {"avg_ticket_rupees": 900,  "commission_per_txn_rupees": 2},
+    "recharge": {"avg_ticket_rupees": 250,  "commission_percent": 2.5}
+  },
+  "normal_failure_rate": {"aeps": 0.08, "dmt": 0.03, "bbps": 0.02, "recharge": 0.02},
+
+  "_about_scenarios": "How many shops follow each hidden story. The worker never sees these labels.",
+  "scenario_counts": {
+    "healthy_growing": 50,
+    "stable": 60,
+    "competitor_incentive": 18,
+    "distributor_switched": 12,
+    "device_problem": 10,
+    "missing_product": 14,
+    "fee_burden": 10,
+    "personal_reason": 10,
+    "long_dormant": 10,
+    "new_shop": 6
+  },
+
+  "distributors": {
+    "D01": "Amritsar", "D02": "Amritsar", "D03": "Ludhiana", "D04": "Ludhiana", "D05": "Tarn Taran",
+    "D06": "Gurdaspur", "D07": "Amritsar", "D08": "Sangrur", "D09": "Bathinda", "D10": "Bathinda"
+  },
+  "_about_switching": "These two distributors move to another platform on these days, and take their shops with them.",
+  "switching_distributors": {"D07": 150, "D10": 166},
+  "shops_per_switching_distributor": 6,
+  "missing_product_districts": ["Tarn Taran", "Bathinda"],
+
+  "_about_events": "A district-wide slowdown in Sangrur, and a broken data feed in Gurdaspur for the last 3 days.",
+  "area_event": {"district": "Sangrur", "from_day": 160, "multiplier": 0.6},
+  "data_outage": {"district": "Gurdaspur", "days": [177, 178, 179]}
+}

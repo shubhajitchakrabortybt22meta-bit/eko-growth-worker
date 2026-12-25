@@ -1,0 +1,62 @@
+{
+  "_about": "Actions a person has approved. The worker can only choose from this list. Nothing here moves money or decides KYC or credit; those steps simply don't exist for the worker.",
+
+  "causes": {
+    "device_problem": "The fingerprint device or its software keeps failing, so withdrawals fail.",
+    "competitor_incentive": "The shop is moving business to a rival app, usually for better commission or offers.",
+    "distributor_switched": "The shop's distributor moved to another platform and took the shop along.",
+    "fee_burden": "The shop is on a paid plan that doesn't pay off at its volume.",
+    "missing_product": "The shop doesn't offer a product that similar shops earn well from.",
+    "personal_reason": "The owner is away or ill, or the shop is closed for a while.",
+    "area_wide_slowdown": "The whole area is down, so it's probably not this shop's own problem.",
+    "unknown": "The data doesn't show why. Someone needs to ask the shop."
+  },
+
+  "_about_ladder": "For each cause, try the cheapest step first. If it didn't work, move one step up next time.",
+  "_about_follow_up_days": "Check back only after a full week of data AFTER the action could have worked (shops take up to 4 days to act), or the check measures days before the fix.",
+  "ladder": {
+    "device_problem": ["wa_device_help", "support_call_device", "field_visit"],
+    "competitor_incentive": ["wa_earnings_reminder", "check_in_call", "incentive_offer"],
+    "distributor_switched": ["direct_plan_offer", "field_visit"],
+    "fee_burden": ["plan_review", "field_visit"],
+    "missing_product": ["wa_product_offer", "check_in_call"],
+    "personal_reason": ["check_in_call", "field_visit"],
+    "unknown": ["check_in_call", "field_visit"],
+    "area_wide_slowdown": []
+  },
+
+  "actions": {
+    "wa_device_help":        {"scope": "shop", "channel": "whatsapp", "template": "device_help", "permission": "auto", "cost_rupees": 1, "follow_up_days": 10,
+                              "says": "WhatsApp with simple steps to fix the fingerprint device, and an offer of a call."},
+    "support_call_device":   {"scope": "shop", "channel": "call", "team": "support", "permission": "auto", "cost_rupees": 15, "follow_up_days": 10,
+                              "says": "Support team calls to fix the device or its software."},
+    "wa_earnings_reminder":  {"scope": "shop", "channel": "whatsapp", "template": "earnings_reminder", "permission": "auto", "cost_rupees": 1, "follow_up_days": 10,
+                              "says": "WhatsApp reminding the shop what it usually earned with Eko, and asking if something changed."},
+    "check_in_call":         {"scope": "shop", "channel": "call", "team": "support", "permission": "auto", "cost_rupees": 15, "follow_up_days": 10,
+                              "says": "Support team calls to ask what happened and offer help."},
+    "incentive_offer":       {"scope": "shop", "channel": "whatsapp", "template": "incentive_offer", "permission": "ask", "cost_rupees": 300, "follow_up_days": 14,
+                              "says": "Extra commission for 30 days. Needs a person's approval because it spends money."},
+    "direct_plan_offer":     {"scope": "shop", "channel": "call", "team": "sales", "permission": "ask", "cost_rupees": 15, "follow_up_days": 12,
+                              "says": "Offer to work with Eko directly, without a distributor. Needs approval because it changes a commercial relationship."},
+    "plan_review":           {"scope": "shop", "channel": "call", "team": "sales", "permission": "ask", "cost_rupees": 15, "follow_up_days": 12,
+                              "says": "Offer a move to the free plan or a cheaper plan. Needs approval because it changes what the shop pays."},
+    "wa_product_offer":      {"scope": "shop", "channel": "whatsapp", "template": "product_offer", "permission": "auto", "cost_rupees": 1, "follow_up_days": 14,
+                              "says": "WhatsApp showing what similar shops earn from a product, and how to start. Eko's own team handles KYC and setup."},
+    "field_visit":           {"scope": "shop", "channel": "field_visit", "team": "field", "permission": "ask", "cost_rupees": 250, "follow_up_days": 12,
+                              "says": "A field officer visits the shop. Needs approval because visits are expensive."},
+    "wa_kyc_reminder":       {"scope": "shop", "channel": "whatsapp", "template": "kyc_reminder", "permission": "auto", "cost_rupees": 1, "follow_up_days": 10,
+                              "says": "WhatsApp telling the shop that its AePS counter will need fresh KYC if it stays inactive for 90 days."},
+    "kyc_team_referral":     {"scope": "shop", "channel": "internal", "team": "kyc", "permission": "auto", "cost_rupees": 0, "follow_up_days": 14,
+                              "says": "Hand the shop to the KYC team. The worker never decides KYC."},
+    "distributor_escalation":{"scope": "distributor", "channel": "internal", "team": "partnerships", "permission": "auto", "cost_rupees": 0, "follow_up_days": 7,
+                              "says": "Tell the partnerships team that one distributor's shops are leaving together."},
+    "data_team_alert":       {"scope": "district", "channel": "internal", "team": "data", "permission": "auto", "cost_rupees": 0, "follow_up_days": 1,
+                              "says": "Tell the data team a district's transaction feed looks broken. Hold all shop actions there."},
+    "area_note":             {"scope": "district", "channel": "internal", "team": "regional", "permission": "auto", "cost_rupees": 0, "follow_up_days": 7,
+                              "says": "Tell the regional team a whole district is down. No individual messages."},
+    "human_review":          {"scope": "shop", "channel": "internal", "team": "growth", "permission": "auto", "cost_rupees": 0, "follow_up_days": 14,
+                              "says": "Hand the shop to a person: two steps didn't work, or the shop asked for money or credit, which only a person may handle."},
+    "pricing_signal":        {"scope": "district", "channel": "internal", "team": "business", "permission": "auto", "cost_rupees": 0, "follow_up_days": 14,
+                              "says": "Tell the business team that several shops in a district say a rival pays more. A message can't fix that; commission and offers are Eko's decision."}
+  }
+}

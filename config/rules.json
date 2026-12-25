@@ -1,0 +1,33 @@
+{
+  "_about": "Thresholds the worker uses to decide who needs attention. They are data, not code, so a person can review and change them.",
+
+  "min_history_days": 21,
+  "stopped_after_days": 4,
+  "dormant_after_days": 30,
+  "_about_kyc": "RBI: an AePS operator with no transactions for 3 months must redo KYC. So we warn from day 60.",
+  "kyc_warning_days": 60,
+  "kyc_lapse_days": 90,
+  "regular_shop_min_active_share": 0.6,
+
+  "sudden_drop_ratio": 0.4,
+  "monthly_decline_ratio": 0.75,
+  "long_decline_ratio": 0.65,
+  "high_failure_rate": 0.25,
+  "high_failure_min_attempts": 10,
+  "_about_high_failure_sure": "One bad week only counts if it had at least this many attempts; otherwise the week before must be bad too. Added on 23 Dec after chance bad weeks in healthy shops were flagged, then 'recovered' on their own.",
+  "high_failure_sure_attempts": 20,
+  "missing_product_min_peer_share": 0.2,
+  "_about_engagement": "Login-drop rule is switched off (null). Tested at 0.6 and 0.5 on 22 Dec: it flagged healthy shops more often than it caught real problems. See docs/build-log.md.",
+  "engagement_drop_ratio": null,
+
+  "outage_min_share_of_district": 0.6,
+  "outage_min_shops": 5,
+  "_about_data_gaps": "A day counts as missing data for a district when at least this share of the shops that opened the app that day show no transactions at all (normal days: at most 24%). Missing days are left out of every comparison instead of counting as zero. Added 23 Dec after an old outage made Gurdaspur look like it was slowing down.",
+  "data_gap_min_share": 0.8,
+  "area_dip_ratio": 0.75,
+  "area_dip_network_min": 0.9,
+  "distributor_cluster_min_shops": 3,
+  "distributor_cluster_window_days": 10,
+
+  "severity_weight": {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+}

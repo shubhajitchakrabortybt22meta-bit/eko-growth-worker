@@ -1,0 +1,9 @@
+- Shops earn a commission on each service: Aadhaar cash withdrawal (AePS), money transfer (DMT), bill payment (BBPS) and mobile recharge. For most shops this is a side income next to their main business.
+- Pensions and government benefits arrive early in the month, so withdrawals are higher on days 1–10.
+- AePS needs a working fingerprint device. Failures often come from an expired RD service, a dirty sensor or a bad network. Customers whose withdrawal fails often go to another shop.
+- Many shops use more than one app and move business to whichever pays better. Shops still opening the app but doing much less business may be using a rival app.
+- Many shops joined through a distributor. When a distributor moves to another platform, its shops often stop together.
+- Some shops are on a paid monthly plan. Small shops may stop around the renewal date if the fee isn't worth it.
+- Shops also stop for personal reasons (illness, travel, a wedding, harvest season). Transaction data can't show this; only asking can.
+- Under RBI rules, an AePS operator with no transaction for 90 days must redo KYC before transacting again.
+- A drop across a whole district is usually a local event, not one shop's problem.
