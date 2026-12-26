@@ -23,6 +23,7 @@ Writes docs/field-test.md. Puts the normal test world back afterwards.
 import argparse
 import copy
 import sqlite3
+import time
 from collections import Counter
 from datetime import datetime
 
@@ -115,13 +116,17 @@ def judge_shops(log, field):
     return results
 
 
-def judge_replies(field, readers):
+def judge_replies(field, readers, pause=0):
     out = []
     for label, reader in readers:
-        right = money_caught = false_money = help_right = 0
+        right = money_caught = false_money = help_right = failed = 0
         rows = []
         for t in field.get("field_replies", []):
             got = reader.read(t["text"])
+            if reader.kind != "rules":
+                time.sleep(pause)  # stay under the free tier's per-minute limit
+            stood_in = got["reader"].startswith("rules (AI failed)")
+            failed += stood_in
             want = t["cause"] if isinstance(t["cause"], list) else [t["cause"]]
             ok = got["cause"] in want
             right += ok
@@ -130,8 +135,8 @@ def judge_replies(field, readers):
                 money_caught += got["asks_for_money_or_credit"]
             elif got["asks_for_money_or_credit"]:
                 false_money += 1
-            rows.append((t["text"], " or ".join(want), got["cause"], ok))
-        out.append({"reader": label, "right": right, "total": len(rows), "help_right": help_right,
+            rows.append((t["text"], " or ".join(want), got["cause"] + (" (AI failed, rules stood in)" if stood_in else ""), ok))
+        out.append({"reader": label, "right": right, "total": len(rows), "help_right": help_right, "failed": failed,
                     "money_caught": money_caught,
                     "money_total": sum(1 for t in field.get("field_replies", []) if t["money"]),
                     "false_money": false_money, "rows": rows})
@@ -191,7 +196,11 @@ def write_doc(field, runs, reply_results, log, example):
                   "|---" * (len(reply_results) + 1) + "|",
                   "| Cause read correctly | " + " | ".join(f"{r['right']} of {r['total']}" for r in reply_results) + " |",
                   "| Wants contact read correctly | " + " | ".join(f"{r['help_right']} of {r['total']}" for r in reply_results) + " |",
-                  "| False money alarms | " + " | ".join(str(r["false_money"]) for r in reply_results) + " |", ""]
+                  "| False money alarms | " + " | ".join(str(r["false_money"]) for r in reply_results) + " |",
+                  "| AI failed, rules used instead | " + " | ".join("-" if r["reader"] == "rules" else str(r["failed"]) for r in reply_results) + " |", ""]
+        if any(r["failed"] for r in reply_results):
+            lines += ["**Careful:** some AI calls failed and the rules stood in, so that column is partly the rules. "
+                      "Wait a few minutes and run it again.", ""]
         for i, (text, want, _, _) in enumerate(reply_results[0]["rows"]):
             got = "; ".join(f"{r['reader'].split(':')[0]}: {r['rows'][i][2]}" for r in reply_results)
             lines.append(f"- \"{text}\" (means: {want}) → {got}")
@@ -235,6 +244,7 @@ def main():
     ap.add_argument("--reader", choices=["rules", "gemini"])
     ap.add_argument("--model")
     ap.add_argument("--now-only", action="store_true", help="skip the run with the field-visit checks switched off")
+    ap.add_argument("--pause", type=float, default=4, help="seconds between Gemini calls on the owners' quotes")
     args = ap.parse_args()
 
     cfg, field = field_config()
@@ -261,11 +271,14 @@ def main():
             readers.append((g.name, g))
         except LLMError as e:
             print(f"Gemini can't read the field quotes ({e}); rules only.")
-    reply_results = judge_replies(field, readers)
+    reply_results = judge_replies(field, readers, args.pause)
     print()
     for r in reply_results:
         print(f"Field quotes read by {r['reader']}: cause {r['right']} of {r['total']} right, "
-              f"wants contact {r['help_right']} of {r['total']} right, false money alarms {r['false_money']}")
+              f"wants contact {r['help_right']} of {r['total']} right, false money alarms {r['false_money']}"
+              + (f", AI failed on {r['failed']} (rules stood in)" if r["failed"] else ""))
+        if r["failed"]:
+            print("  Some Gemini calls failed, so that score is partly the rules. Wait a few minutes and run again.")
     write_doc(field, runs, reply_results, log, example)
     print("\nSaved docs/field-test.md")
 

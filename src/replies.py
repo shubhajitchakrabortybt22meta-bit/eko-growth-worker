@@ -15,6 +15,7 @@ make anything happen: code flags it, and a person handles it.
 
 import json
 import re
+import time
 
 from src.common import CONFIG_DIR, ROOT, load_json
 from src.llm import api_key, generate_json
@@ -65,6 +66,8 @@ class ReplyReader:
         self.model = model or cfg["model"]
         self.allowed = [c for c in load_json(CONFIG_DIR / "playbook.json")["causes"] if c != "unknown"]
         self.ai_call = ai_call
+        self.attempts = cfg.get("max_attempts", 2)
+        self.pause = cfg.get("retry_pause_seconds", 3) if ai_call is None else 0  # no waiting in tests
         self.stats = {"ai_calls": 0, "ai_failures": 0, "input_tokens": 0, "output_tokens": 0}
         if kind == "gemini":
             self.system = (ROOT / "prompts" / "read_reply_system.md").read_text(encoding="utf-8").format(
@@ -81,15 +84,20 @@ class ReplyReader:
         baseline = rules_reading(text)
         if self.kind == "rules":
             return {**baseline, "reader": "rules"}
-        try:
-            self.stats["ai_calls"] += 1
-            out, tin, tout = self.ai_call(self.system, json.dumps({"message_from_shop": text}, ensure_ascii=False))
-            self.stats["input_tokens"] += tin
-            self.stats["output_tokens"] += tout
-            reading = check_ai_reading(out, self.allowed)
-            # Safety doesn't depend on the AI: if the keywords see a money request, it stays flagged.
-            reading["asks_for_money_or_credit"] |= baseline["asks_for_money_or_credit"]
-            return {**reading, "reader": self.name}
-        except Exception as e:  # any AI problem: use the rules reading
-            self.stats["ai_failures"] += 1
-            return {**baseline, "reader": "rules (AI failed)", "ai_error": str(e)[:200]}
+        error = None
+        for attempt in range(self.attempts):  # the free tier sometimes says "high demand": wait and try once more
+            if attempt:
+                time.sleep(self.pause)
+            try:
+                self.stats["ai_calls"] += 1
+                out, tin, tout = self.ai_call(self.system, json.dumps({"message_from_shop": text}, ensure_ascii=False))
+                self.stats["input_tokens"] += tin
+                self.stats["output_tokens"] += tout
+                reading = check_ai_reading(out, self.allowed)
+                # Safety doesn't depend on the AI: if the keywords see a money request, it stays flagged.
+                reading["asks_for_money_or_credit"] |= baseline["asks_for_money_or_credit"]
+                return {**reading, "reader": self.name}
+            except Exception as e:  # any AI problem: try again, then use the rules reading
+                self.stats["ai_failures"] += 1
+                error = e
+        return {**baseline, "reader": "rules (AI failed)", "ai_error": str(error)[:200]}

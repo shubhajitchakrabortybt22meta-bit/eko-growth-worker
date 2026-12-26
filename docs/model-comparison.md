@@ -29,6 +29,6 @@ But I don't want Gemini deciding why a shop went quiet. It was wrong 23% of the 
 
 What surprised me is that the problem wasn't understanding. It was confidence. A wrong reason leads to a wrong action, and when the worker is acting on someone's income, "I don't know, ask the owner" is the better answer.
 
-Later I tried both readers on the owners' real words from the field visits, and the gap closed: Gemini 8 of 13, rules 9 (`docs/field-test.md`, build log E14). Real messages are often about something that isn't on the list, like a refund that takes a week, and there Gemini picked a known cause anyway. So an AI reading now only counts in full when the data points the same way.
+Later I tried both readers on the owners' real words from the field visits, and the gap closed: in the first run Gemini got 8 of 13 and the rules 9 (build log E14). Real messages are often about something that isn't on the list, like a refund that takes a week, and there Gemini picked a known cause anyway. So an AI reading now only counts in full when the data points the same way.
 
 So the worker runs with the rules deciding and Gemini reading replies (`--reader gemini`). Reading one reply took about 240 tokens in and 36 out, so the cost should be small even at Eko's size. I haven't put a rupee figure on it because the prices in `config/models.json` are still empty. The stronger model timed out that night, so it still needs a proper test.

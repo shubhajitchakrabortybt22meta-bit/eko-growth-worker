@@ -1,6 +1,6 @@
 # Second test world: problems from the field visits
 
-Run on 26 Dec 2026, 17:58 with `python -m evals.check_field` (diagnosis by: rules, replies read by: gemini:gemini-3.5-flash-lite).
+Run on 26 Dec 2026, 18:09 with `python -m evals.check_field` (diagnosis by: rules, replies read by: gemini:gemini-3.5-flash-lite).
 
 The first test world was written alongside the worker, so the worker partly knows its answers. In this one, some shops behave the way the owners described in the field visits (`docs/field-notes.md`). I added each problem to this world before changing the worker. Where the worker has no cause for a problem, the right answer is "unknown, ask a person", not a confident guess and the wrong fix.
 
@@ -40,7 +40,7 @@ From Shop B. The shop has cash, but its app balance runs out on Sundays and holi
 | Steps that fit | none | check_in_call 4 (3 waiting for the team's daily limit) |
 | Wrong fixes sent | none | none |
 
-- S028: the worker said `float_shortage`. Step: check_in_call (waiting for the team's daily limit). The shop had written "Sunday ko bank band, balance khatam.", read as float_shortage (rules (AI failed)).
+- S028: the worker said `float_shortage`. Step: check_in_call (waiting for the team's daily limit). The shop had written "Sunday ko bank band, balance khatam.", read as cash_shortage (gemini:gemini-3.5-flash-lite).
 - S060: the worker said `float_shortage`. Step: check_in_call.
 - S133: the worker said `float_shortage`. Step: check_in_call (waiting for the team's daily limit). The shop had written "Cash zyada hai, app mein balance kam.", read as float_shortage (gemini:gemini-3.5-flash-lite).
 
@@ -58,7 +58,7 @@ From Shops A and B. Transfers fail after the customer's money is taken, refunds 
 | Steps that fit | wa_earnings_reminder 2 | check_in_call 3, wa_earnings_reminder 1, field_visit 1 |
 | Wrong fixes sent | wa_product_offer 1 | none |
 
-- S054: the worker said `unknown`. Step: check_in_call. The shop had written "Failed transaction ka refund 5-7 din mein aata hai, tab tak customer mujhse ladta hai.", read as device_problem (gemini:gemini-3.5-flash-lite).
+- S054: the worker said `unknown`. Step: check_in_call. The shop had written "Failed transaction ka refund 5-7 din mein aata hai, tab tak customer mujhse ladta hai.", read as float_shortage (gemini:gemini-3.5-flash-lite).
 - S055: the worker said `competitor_incentive`. Step: wa_earnings_reminder.
 - S080: the worker said `unknown`. Step: check_in_call, field_visit.
 
@@ -88,12 +88,12 @@ From Shop C. The fingerprint device's RD service expired, the distributor moved 
 | Named the real cause | 0 | 3 |
 | Said "unknown" and asked the owner | 1 | 0 |
 | Guessed another cause | 1 (competitor_incentive 1) | 0 (none) |
-| Steps that fit | wa_earnings_reminder 1, check_in_call 1 | check_in_call 3 (1 waiting for the team's daily limit) |
+| Steps that fit | wa_earnings_reminder 1, check_in_call 1 | check_in_call 2 |
 | Wrong fixes sent | none | none |
 
 - S124: the worker said `device_problem`. Step: check_in_call.
-- S197: the worker said `device_problem`. Step: check_in_call. The shop had written "RD renew nahi hua, aur kisko bolun yahi nahi pata.", read as unknown (rules (AI failed)).
-- S198: the worker said `device_problem`. Step: check_in_call (waiting for the team's daily limit).
+- S197: the worker said `device_problem`. Step: none. The shop had written "RD renew nahi hua, aur kisko bolun yahi nahi pata.", read as device_problem (gemini:gemini-3.5-flash-lite).
+- S198: the worker said `device_problem`. Step: check_in_call.
 
 ## What the owners said, read by each reader
 
@@ -101,22 +101,23 @@ These are the owners' own words from the visits. None of them asked for money or
 
 | | rules | gemini:gemini-3.5-flash-lite |
 |---|---|---|
-| Cause read correctly | 9 of 13 | 9 of 13 |
-| Wants contact read correctly | 10 of 13 | 10 of 13 |
+| Cause read correctly | 9 of 13 | 8 of 13 |
+| Wants contact read correctly | 10 of 13 | 11 of 13 |
 | False money alarms | 0 | 0 |
+| AI failed, rules used instead | - | 0 |
 
 - "Haan, HELP likh dunga. Par usi din call aani chahiye. Agle hafte aayi to kya fayda." (means: unknown) → rules: unknown; gemini: unknown
-- "Pehle batao kaunsi company ho. HELP nahi likhunga, seedha likhunga: rate kya doge?" (means: competitor_incentive or fee_burden) → rules: unknown; gemini: unknown
+- "Pehle batao kaunsi company ho. HELP nahi likhunga, seedha likhunga: rate kya doge?" (means: competitor_incentive or fee_burden) → rules: unknown; gemini: competitor_incentive
 - "Machine band hai, kisi ko bhejo." (means: device_problem) → rules: device_problem; gemini: device_problem
-- "Nahi. 800 rupaye bill se? Kitne bill karne padenge, pehle yeh to batao." (means: missing_product or unknown) → rules: unknown; gemini: unknown
-- "Haan, START likh dunga. Saath mein poochunga: machine kitne ki hai aur training kaun dega?" (means: missing_product) → rules: device_problem; gemini: device_problem
+- "Nahi. 800 rupaye bill se? Kitne bill karne padenge, pehle yeh to batao." (means: missing_product or unknown) → rules: unknown; gemini: fee_burden
+- "Haan, START likh dunga. Saath mein poochunga: machine kitne ki hai aur training kaun dega?" (means: missing_product) → rules: device_problem; gemini: distributor_switched
 - "Customer hai, cash nahi hai. Bheed wale din 2 baje tak galla khaali ho jaata hai." (means: cash_shortage or unknown) → rules: cash_shortage; gemini: cash_shortage
-- "Sunday ko bank band, balance khatam." (means: float_shortage or unknown) → rules: float_shortage; gemini: float_shortage
-- "Paisa kat gaya, pahuncha nahi. Customer dukaan pe khada rehta hai." (means: unknown) → rules: unknown; gemini: unknown
-- "Naye ladke khud phone se bhej dete hain." (means: unknown) → rules: unknown; gemini: unknown
-- "Machine ka RD khatam ho gaya, distributor phone nahi uthata." (means: device_problem) → rules: distributor_switched; gemini: distributor_switched
+- "Sunday ko bank band, balance khatam." (means: float_shortage or unknown) → rules: float_shortage; gemini: cash_shortage
+- "Paisa kat gaya, pahuncha nahi. Customer dukaan pe khada rehta hai." (means: unknown) → rules: unknown; gemini: device_problem
+- "Naye ladke khud phone se bhej dete hain." (means: unknown) → rules: unknown; gemini: competitor_incentive
+- "Machine ka RD khatam ho gaya, distributor phone nahi uthata." (means: device_problem) → rules: distributor_switched; gemini: device_problem
 - "Monthly charge le rahe the aur commission kam tha. Doosre ne zyada diya, main chala gaya." (means: competitor_incentive or fee_burden) → rules: competitor_incentive; gemini: competitor_incentive
-- "Mazdoor aur buzurgon ki ungli ghisi hoti hai. Teen-chaar baar lagao, phir bhi fail ho jaata hai." (means: device_problem) → rules: unknown; gemini: unknown
+- "Mazdoor aur buzurgon ki ungli ghisi hoti hai. Teen-chaar baar lagao, phir bhi fail ho jaata hai." (means: device_problem) → rules: unknown; gemini: device_problem
 - "Koi aake machine chalu kar de aur ek baar samjha de. Phir kar lunga." (means: device_problem) → rules: device_problem; gemini: device_problem
 
 ## Where this comes from
