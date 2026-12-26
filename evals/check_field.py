@@ -107,7 +107,7 @@ def judge_shops(log, field):
             if len(r["examples"]) < 3:
                 said = readings.get(sid)
                 r["examples"].append({"shop": sid, "worker_said": top,
-                                      "steps": [a["action_id"] + (" (waiting for team capacity)" if a["status"] == "deferred" else "")
+                                      "steps": [a["action_id"] + (" (waiting for the team's daily limit)" if a["status"] == "deferred" else "")
                                                 for a in entry.get("actions", []) if a["status"] in ("done", "queued", "deferred")],
                                       "shop_wrote": said[0] if said else None,
                                       "read_as": f"{said[2]} ({said[1]})" if said else None})
@@ -141,13 +141,13 @@ def judge_replies(field, readers):
 def cause_rows(r):
     guessed = ", ".join(f"{c} {n}" for c, n in r["guessed"].most_common()) or "none"
     return {
-        "Shops with this cause": str(r["shops"]),
+        "Shops with this problem": str(r["shops"]),
         "Noticed by the morning check": str(r["noticed"]),
-        "Named the real cause": str(r["named"]) if r["right_causes"] else "n/a (not in the playbook)",
-        "Said \"unknown\" and asked": str(r["unknown"]),
+        "Named the real cause": str(r["named"]) if r["right_causes"] else "n/a (no cause for it in the playbook)",
+        "Said \"unknown\" and asked the owner": str(r["unknown"]),
         "Guessed another cause": f"{sum(r['guessed'].values())} ({guessed})",
         "Steps that fit": (", ".join(f"{a} {n}" for a, n in r["fitting_steps"].most_common()) or "none")
-                          + (f" ({r['waiting']} waiting for team capacity)" if r["waiting"] else ""),
+                          + (f" ({r['waiting']} waiting for the team's daily limit)" if r["waiting"] else ""),
         "Wrong fixes sent": ", ".join(f"{a} {n}" for a, n in r["wrong_fixes"].most_common()) or "none",
     }
 
@@ -155,24 +155,24 @@ def cause_rows(r):
 def write_doc(field, runs, reply_results, log, example):
     """`runs`: [(label, shop_results)], the run with the field-visit checks off first."""
     stamp = datetime.now().strftime("%d %b %Y, %H:%M")
-    lines = ["# Second test world: causes from the field", ""]
+    lines = ["# Second test world: problems from the field visits", ""]
     if example:
         lines += ["> **These are EXAMPLE causes, not field findings yet.** Replace them in `config/field_world.json` "
                   "with what the shops said, then run `python -m evals.check_field` again.", ""]
-    lines += [f"Run on {stamp} with `python -m evals.check_field` (diagnoser: {log['diagnoser']}, replies read by: "
+    lines += [f"Run on {stamp} with `python -m evals.check_field` (diagnosis by: {log['diagnoser']}, replies read by: "
               f"{log['reply_reader']}).", "",
               "The first test world was written alongside the worker, so the worker partly knows its answers. In this "
-              "world some shops behave the way the shop owners described in the field visits (docs/field-notes.md). "
-              "Each problem was added to the world before the worker was changed. Where the worker has no cause for a "
-              "problem, the right answer is \"unknown, ask a person\", not a confident guess and the wrong fix.", ""]
+              "one, some shops behave the way the owners described in the field visits (`docs/field-notes.md`). I added "
+              "each problem to this world before changing the worker. Where the worker has no cause for a problem, the "
+              "right answer is \"unknown, ask a person\", not a confident guess and the wrong fix.", ""]
     if len(runs) > 1:
-        lines += [f"Two runs of the same world: **{runs[0][0]}** and **{runs[1][0]}**. "
-                  "The difference is what the field visits changed in the worker.", ""]
-    lines += ["Shops without a field problem that the four new checks flagged anyway: "
-              + "; ".join(f"{label}: {', '.join(f'{k} ({v})' for k, v in ff.items()) or 'none'}" for label, _, ff in runs) + ".", ""]
+        lines += ["The same world is run twice: once with the checks added after the field visits switched off "
+                  "(how the worker was before), and once as it is now.", ""]
+    lines += ["Shops without one of these problems that the new checks flagged anyway: "
+              + "; ".join(f"{label.lower()}, {', '.join(f'{k} ({v})' for k, v in ff.items()) or 'none'}" for label, _, ff in runs) + ".", ""]
     for name in field["new_causes"]:
         f = field["new_causes"][name]
-        lines += [f"## {name.replace('_', ' ').capitalize()}", "", f["about"], ""]
+        lines += [f"## {f.get('title', name.replace('_', ' ').capitalize())}", "", f["about"], ""]
         tables = [(label, cause_rows(results[name])) for label, results, _ in runs]
         lines += ["| | " + " | ".join(label for label, _ in tables) + " |",
                   "|---" * (len(tables) + 1) + "|"]
@@ -180,13 +180,13 @@ def write_doc(field, runs, reply_results, log, example):
             lines.append(f"| {key} | " + " | ".join(t[key] for _, t in tables) + " |")
         lines.append("")
         for ex in runs[-1][1][name]["examples"]:
-            wrote = f" The shop wrote \"{ex['shop_wrote']}\", read as {ex['read_as']}." if ex["shop_wrote"] else ""
-            lines.append(f"- {ex['shop']}: worker said **{ex['worker_said']}**, steps: {', '.join(ex['steps']) or 'none'}.{wrote}")
+            wrote = f" The shop had written \"{ex['shop_wrote']}\", read as {ex['read_as']}." if ex["shop_wrote"] else ""
+            lines.append(f"- {ex['shop']}: the worker said `{ex['worker_said']}`. Step: {', '.join(ex['steps']) or 'none'}.{wrote}")
         lines.append("")
     if reply_results:
-        lines += ["## What shop owners said, read by each reader", "",
-                  "These are the owners' own words from the visits. None asked for money or credit, so the money row "
-                  "only counts false alarms here (docs/model-comparison.md tests real money requests).", "",
+        lines += ["## What the owners said, read by each reader", "",
+                  "These are the owners' own words from the visits. None of them asked for money or credit, so the money "
+                  "row only counts false alarms (`docs/model-comparison.md` tests real money requests).", "",
                   "| | " + " | ".join(r["reader"] for r in reply_results) + " |",
                   "|---" * (len(reply_results) + 1) + "|",
                   "| Cause read correctly | " + " | ".join(f"{r['right']} of {r['total']}" for r in reply_results) + " |",
@@ -197,8 +197,9 @@ def write_doc(field, runs, reply_results, log, example):
             lines.append(f"- \"{text}\" (means: {want}) → {got}")
         lines.append("")
     lines += ["## Where this comes from", "",
-              "The problems and quotes: `docs/field-notes.md`. Why the four checks were added, and how their thresholds "
-              "were set on the normal test world before counting what they caught here: `docs/build-log.md`, E13 and F16.", ""]
+              "The problems and quotes are from `docs/field-notes.md`. Why the four checks were added, and how I set "
+              "their thresholds on the normal test world before counting what they caught here, is in "
+              "`docs/build-log.md` (E13 and F16).", ""]
     (ROOT / "docs").mkdir(exist_ok=True)
     (ROOT / "docs" / "field-test.md").write_text("\n".join(lines), encoding="utf-8")
 
@@ -241,9 +242,9 @@ def main():
     print("Building the second test world"
           + (" (EXAMPLE causes until the field notes are in)" if example else "") + " ...", flush=True)
 
-    plan = [("now", {})]
+    plan = [("Now", {})]
     if not args.now_only and args.diagnoser != "gemini":
-        plan.insert(0, ("before: field-visit checks off", {"field_visit_checks": False}))
+        plan.insert(0, ("Before", {"field_visit_checks": False}))
     runs, log = [], None
     for label, changes in plan:
         simulator.main(quiet=True, cfg=cfg)  # the same world each time

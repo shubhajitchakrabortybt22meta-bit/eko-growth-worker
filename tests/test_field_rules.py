@@ -116,6 +116,26 @@ class FieldDiagnosisTests(unittest.TestCase):
         called = {"run_date": "2026-12-10", "action_id": "check_in_call", "outcome": "no_change", "follow_up_on": "2026-12-20"}
         self.assertEqual([a["action_id"] for a in plan(d, ["cash_runs_out"], [called])], ["liquidity_help"])
 
+    def test_ai_reading_the_data_doesnt_back_means_ask(self):
+        # A refund complaint that Gemini read as a device problem (field test, build log E14).
+        said = [{"date": "2026-12-20", "channel": "whatsapp", "text": "Failed transaction ka refund 5-7 din mein aata hai.",
+                 "read_as": "device_problem", "reader": "gemini:gemini-3.5-flash-lite"}]
+        d = rules_diagnosis(context({"transfer_failures"}, said))
+        self.assertEqual(d["causes"][0]["cause"], "unknown")
+        self.assertEqual([a["action_id"] for a in plan(d, ["transfer_failures"])], ["check_in_call"])
+
+    def test_ai_reading_the_data_backs_still_counts(self):
+        said = [{"date": "2026-12-20", "channel": "whatsapp", "text": "Machine band hai, kisi ko bhejo.",
+                 "read_as": "device_problem", "reader": "gemini:gemini-3.5-flash-lite"}]
+        d = rules_diagnosis(context({"product_stopped"}, said))
+        self.assertEqual((d["causes"][0]["cause"], d["causes"][0]["confidence"]), ("device_problem", 0.85))
+
+    def test_keyword_reading_works_as_before(self):
+        said = [{"date": "2026-12-20", "channel": "whatsapp", "text": "machine kharab hai",
+                 "read_as": "device_problem", "reader": "rules"}]
+        d = rules_diagnosis(context({"transfer_failures"}, said))
+        self.assertEqual((d["causes"][0]["cause"], d["causes"][0]["confidence"]), ("device_problem", 0.85))
+
     def test_owner_words_for_cash_and_balance(self):
         self.assertEqual(rules_reading("Customer hai, cash nahi hai.")["cause"], "cash_shortage")
         self.assertEqual(rules_reading("Sunday ko bank band, balance khatam.")["cause"], "float_shortage")

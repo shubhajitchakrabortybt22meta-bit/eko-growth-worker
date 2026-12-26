@@ -1,8 +1,8 @@
 # Field notes
 
-Five shop owners, visited in late December 2026 by me and a friend, in and around Kurali (Mohali district, Punjab) and Khuda Ali Sher (near Chandigarh). Anonymised: no names, phone numbers, Aadhaar numbers or photos. The shops are called Shop A to Shop E. Quotes are in their own words, in Hinglish as they said them. The questions are in `docs/field-guide.md`. The raw answers were collected in a spreadsheet; this file is the cleaned-up version.
+A friend and I talked to five shop owners in late December 2026, in and around Kurali (Mohali district, Punjab) and Khuda Ali Sher (near Chandigarh). There are no names, phone numbers, Aadhaar numbers or photos here; the shops are just Shop A to Shop E. The quotes are in the owners' own words, in Hinglish, the way they said them. The questions we used are in `docs/field-guide.md`. We put the answers in a spreadsheet first, and this is the cleaned-up version.
 
-Three shops have a payment counter (Type A: Aadhaar withdrawals, money transfers, bills, recharge) and two don't (Type B).
+Three of the shops have a payment counter (Type A: Aadhaar withdrawals, money transfers, bills, recharge) and two don't (Type B).
 
 ---
 
@@ -74,4 +74,4 @@ Three shops have a payment counter (Type A: Aadhaar withdrawals, money transfers
 - **Shops without a counter would start one if the risk is handled**: a demo, training, the machine's cost, and protection when money goes to the wrong account or an account is frozen.
 
 ## What changed in the worker because of these visits
-See `docs/build-log.md` (E12, E13) and the README section "What the field changed".
+Four new checks, two new causes and rewritten messages. The details are in `docs/build-log.md` (E12, E13 and F15) and in the README section "What the field changed".

@@ -122,16 +122,26 @@ def rules_diagnosis(ctx):
 
     # What the shop itself said is the strongest evidence we have.
     for said in ctx.get("shop_said", []):
-        if said["read_as"] not in (None, "unknown"):
-            quote = f'Shop said on {said["date"]} ({said["channel"]}): "{said["text"]}"'
-            same = next((c for c in causes if c["cause"] == said["read_as"]), None)
-            if same:
-                same["confidence"] = max(same["confidence"], 0.85)
-                same["evidence"].append(quote)
-            else:
-                causes.append(_cause(said["read_as"], 0.85, [quote], ["The shop is telling the truth."]))
+        if said["read_as"] in (None, "unknown"):
+            continue
+        quote = f'Shop said on {said["date"]} ({said["channel"]}): "{said["text"]}"'
+        same = next((c for c in causes if c["cause"] == said["read_as"]), None)
+        if same:
+            same["confidence"] = max(same["confidence"], 0.85)
+            same["evidence"].append(quote)
             causes = [c for c in causes if c["cause"] != "unknown"]
-            break  # the newest message that says something
+        elif (said.get("reader") or "").startswith("gemini"):
+            # The field test (build log E14): Gemini turned owners' words about problems outside the
+            # playbook into a known cause. An AI reading that nothing in the data backs is a reason
+            # to ask the owner, not to act.
+            causes.append(_cause(said["read_as"], 0.5,
+                                 [quote, f"{said['reader']} read this as {said['read_as'].replace('_', ' ')}, but nothing in the data points there."],
+                                 ["The AI read the message right."]))
+            missing.append("Ask the owner: the message and the data point different ways.")
+        else:
+            causes.append(_cause(said["read_as"], 0.85, [quote], ["The shop is telling the truth."]))
+            causes = [c for c in causes if c["cause"] != "unknown"]
+        break  # the newest message that says something
 
     if not causes:
         causes.append(_cause("unknown", 0.3, ["The rules fired, but no known pattern matches."], []))

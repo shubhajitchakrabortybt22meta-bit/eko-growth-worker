@@ -191,10 +191,15 @@ def main():
     doc = (f"# Rules vs Gemini\n\nRun on {stamp} with `python -m evals.compare_models`. Diagnosis uses day 1 of "
            f"the made-up test world, so the rules start with an advantage there: they were written alongside it. "
            f"The replies were written separately, in mixed Hindi, Punjabi and English, and no rule was written "
-           f"for them.\n\n{table}{note}\n\n## What I take from this\n\n[Write 3 or 4 lines in your own words: "
-           f"which brain you'd use for which job, what surprised you, and what it would cost at Eko's scale.]\n")
+           f"for them.\n\n{table}{note}\n\n")
     (ROOT / "docs").mkdir(exist_ok=True)
-    (ROOT / "docs" / "model-comparison.md").write_text(doc, encoding="utf-8")
+    path = ROOT / "docs" / "model-comparison.md"
+    takeaways = "## What I take from this\n\n(To write after reading the table.)\n"
+    if path.exists():  # a new run keeps what I wrote about the last one
+        old = path.read_text(encoding="utf-8")
+        if "## What I take from this" in old:
+            takeaways = old[old.index("## What I take from this"):]
+    path.write_text(doc + takeaways, encoding="utf-8")
     save_json(REPORTS_DIR / "model_comparison.json", {"run_at": stamp, "results": results})
     print("\n" + table)
     print("\nSaved docs/model-comparison.md and reports/model_comparison.json")

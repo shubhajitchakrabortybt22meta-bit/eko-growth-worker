@@ -19,15 +19,16 @@ Run on 25 Dec 2026, 19:23 with `python -m evals.compare_models`. Diagnosis uses 
 | AI failed, rules used instead | - | 2 | 23 |
 | Tokens per message | - | 240 in / 36 out | - |
 
-**Careful about the third column:** `gemini-3.8-flash` timed out on its first 5 calls, so the test stopped calling it and the rules stood in for every shop and message. That column is the rules again, not the stronger model. The fast model also hit "high demand" errors (HTTP 503) on 17 of 92 calls; retries covered most of them, and the rules stood in for 3 shops and 2 messages.
+**Careful with the third column:** `gemini-3.8-flash` timed out on its first 5 calls, so the test stopped calling it and the rules stood in for every shop and message. That column is the rules again, not the stronger model. The fast model also got "high demand" errors (HTTP 503) on 17 of 92 calls. Retries covered most of them, and the rules stood in for 3 shops and 2 messages.
 
 ## What I take from this
 
-*(Draft: rewrite in your own words.)*
+Gemini is much better at reading what shop owners write. It got 20 of 23 messages right, in Hindi, Punjabi, English and a mix, against 6 for my keyword rules. It caught all 3 requests for money, with one false alarm, and its 3 misses came back as "unknown", never a wrong cause.
 
-- **Gemini should read what shops write.** It understood 20 of 23 messages in Hindi, Punjabi, English and mixed, against 6 for the keyword rules, and it caught all 3 requests for money. When it missed, it said "unknown" instead of guessing.
-- **The rules should decide why a shop went quiet.** Gemini was wrong 23% of the time against 5%, and said "unknown" only 8% of the time against 23%. Ten of its 18 mistakes were shops whose distributor had moved them, which the rules catch because many shops under one distributor stopped together. Six were shops closed for personal reasons, which no data can show.
-- **What surprised me:** the AI's problem wasn't understanding, it was confidence. A wrong reason leads to a wrong action, so in this system "unknown, ask a person" is worth more than a clever guess.
-- **Cost:** reading a reply took about 240 tokens in and 36 out. At Eko's scale that is small, but fill in today's prices in `config/models.json` to put a number on it.
+But I don't want Gemini deciding why a shop went quiet. It was wrong 23% of the time against 5% for the rules, and said "unknown" only 8% of the time. Ten of its 18 mistakes were shops whose distributor had moved them. The rules catch these because many shops under one distributor stop within days of each other, while Gemini looked at each shop alone and blamed a rival app or the fee. Six more were shops closed for personal reasons, which no data can show.
 
-So the worker now runs with the rules diagnosing and Gemini reading replies (`--reader gemini`).
+What surprised me is that the problem wasn't understanding. It was confidence. A wrong reason leads to a wrong action, and when the worker is acting on someone's income, "I don't know, ask the owner" is the better answer.
+
+Later I tried both readers on the owners' real words from the field visits, and the gap closed: Gemini 8 of 13, rules 9 (`docs/field-test.md`, build log E14). Real messages are often about something that isn't on the list, like a refund that takes a week, and there Gemini picked a known cause anyway. So an AI reading now only counts in full when the data points the same way.
+
+So the worker runs with the rules deciding and Gemini reading replies (`--reader gemini`). Reading one reply took about 240 tokens in and 36 out, so the cost should be small even at Eko's size. I haven't put a rupee figure on it because the prices in `config/models.json` are still empty. The stronger model timed out that night, so it still needs a proper test.

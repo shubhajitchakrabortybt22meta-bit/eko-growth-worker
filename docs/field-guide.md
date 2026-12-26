@@ -1,23 +1,21 @@
 # Field guide: talking to micro-entrepreneurs in Punjab
 
-Goal: understand how these businesses earn, why their income goes up and down, what they hope for, and what would help them grow. Every visit should change something in the AI worker, or confirm or break an assumption.
+This is the guide we used for the shop visits. The aim was to understand how these businesses earn, why their income goes up and down, what they hope for and what would help them grow. Every visit had to change something in the worker, or confirm or break one of my assumptions (`docs/build-log.md`).
 
-## Who to visit (aim for 4–6 visits)
+## Who to visit (4-6 shops)
 
-**Type A, about two-thirds: shops with a payment counter.** Boards like *Aadhaar ATM, AePS, Money Transfer, Bank Mitra, CSP, Mini ATM, Bill Payment, Recharge*. Usually mobile shops, cyber cafés, kirana stores and CSP kiosks. These are like the shops in Eko's network today. They tell you why members slow down or stop.
+**Type A, about two-thirds: shops with a payment counter.** Boards like *Aadhaar ATM, AePS, Money Transfer, Bank Mitra, CSP, Mini ATM, Bill Payment, Recharge*. Usually mobile shops, cyber cafes, kirana stores and CSP kiosks. These are like the shops in Eko's network today, and they can tell you why shops slow down or stop.
 
-**Type B, about one-third: micro-entrepreneurs without one.** A kirana store, tailor, mobile repair shop, beauty parlour, dhaba or dairy. They tell you who could join, and what else the worker could help them sell or manage.
+**Type B, about one-third: micro-entrepreneurs without one.** A kirana store, tailor, mobile repair shop, beauty parlour, dhaba or dairy. They can tell you who might join, and what else the worker could help them sell or manage.
 
-Try for a mix: busy and quiet, growing and falling, village and town. Go at a quiet time, such as the afternoon. Avoid the first days of the month, when pension withdrawals make shops busy.
+Try for a mix: busy and quiet, growing and falling, village and town. Go at a quiet time of day, like the afternoon, and avoid the first days of the month, when pension withdrawals keep shops busy.
 
-Keep these visits separate from any other work you're doing there. People answer differently depending on who they think you are.
-
-## Before you start
+## How to start
 Say who you are, honestly:
 > "Namaste ji, main ek project par kaam kar raha hoon. Chhote dukaandaron ka kaam aur unki kamaai kaise badhe, yeh samajhna chahta hoon. 10 minute baat kar sakte hain? Aapka naam ya number kahin nahi likhunga."
 
 - Don't say you're from Eko.
-- Don't write names, phone numbers or Aadhaar numbers. Don't photograph customers or documents.
+- Don't write down names, phone numbers or Aadhaar numbers, and don't photograph customers or documents.
 - If they say no, thank them and leave.
 
 ## Questions for everyone: the whole business
@@ -47,14 +45,17 @@ Pick what fits and keep it a conversation, not an interview.
 18. Customers aisa kya maangte hain jo abhi aap nahi rakhte?
 19. Pehle kabhi kisi company ka kuch commission par becha hai? Kaisa raha?
 
-## What to watch (no need to ask)
+## Message test
+Show the owner one of the worker's WhatsApp messages and ask: would you reply to this? What would make you read it?
+
+## What to watch for (no need to ask)
 - How big the main business is: stock, space, number of customers
-- Boards, QR codes or devices on the counter (which brands?)
-- The fingerprint device, if any: type and condition
+- Boards, QR codes or devices on the counter, and which brands
+- The fingerprint device, if any: what kind and what condition
 - Who the customers are: pensioners, women, migrant workers, students
 - Cash: does the owner worry about running out?
-- Network signal, power cuts
+- Network signal and power cuts
 - Which language they use on the phone
 
-## Right after each visit (within an hour)
-Fill one entry in `field-notes.md`. The most important line is: **"What this changes in my AI worker."**
+## After each visit
+Write the answers down while they're fresh. Ours went into a spreadsheet, one sheet per shop, and the cleaned-up notes are in `docs/field-notes.md`.
