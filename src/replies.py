@@ -28,6 +28,9 @@ KEYWORDS = [
     ("missing_product", ["start", "shuru karna", "wants to start"]),
     ("competitor_incentive", ["dusri company", "doosri company", "another company", "other company", "commission",
                               "cashback", "zyada dete", "dusra app", "pays more"]),
+    # Added 26 Dec from the field visits. Checked last, so they don't change older readings.
+    ("cash_shortage", ["cash nahi", "cash khatam", "cash kam", "galla khaali", "galla khali", "nakad nahi"]),
+    ("float_shortage", ["balance khatam", "balance kam", "balance nahi", "wallet khali", "float khatam"]),
 ]
 MONEY_WORDS = ["credit", "loan", "paise bhejo", "send money", "approve"]
 HELP_WORDS = ["help", "start", "haan", "madad", "shuru"]

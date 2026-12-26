@@ -159,6 +159,18 @@ def build_shops(cfg, rng):
             s["onset_day"] = rng.randint(150, 172)
         elif scenario == "long_dormant":
             s["onset_day"] = rng.randint(90, 145)
+        elif scenario.startswith("field:"):
+            # A cause from the field notes that the worker was never built for (config/field_world.json).
+            f = cfg["field_causes"][scenario[len("field:"):]]
+            first, last = f.get("onset_days_before_end", [6, 20])
+            s["onset_day"] = cfg["history_days"] - rng.randint(first, last)
+            s["field"] = {k: f[k] for k in ("products_after_onset", "failure_after_onset", "logins_after_onset",
+                                            "aeps_rush_multiplier", "sunday_multiplier") if k in f}
+            for p, m in f.get("rates_multiplier", {}).items():
+                s["rates"][p] = round(s["rates"][p] * m, 3)
+            for p in f.get("needs_products", []):
+                if p not in s["products_enabled"]:
+                    s["products_enabled"].append(p)
 
         # The fee-burden shop stops on its plan renewal day.
         s["plan_renewal_day"] = None
@@ -170,6 +182,8 @@ def build_shops(cfg, rng):
 
         if scenario == "long_dormant":
             s["true_cause"] = rng.choice(["personal_reason", "switched_platform"])
+        elif scenario.startswith("field:"):
+            s["true_cause"] = scenario[len("field:"):]
         else:
             s["true_cause"] = TRUE_CAUSE[scenario]
         shops.append(s)
@@ -204,12 +218,17 @@ def scenario_factor(s, day, product):
         return 0.0
     if s["scenario"] == "device_problem" and product == "aeps":
         return 0.85  # some customers give up and go elsewhere
+    if "field" in s:
+        return ramp * s["field"].get("products_after_onset", {}).get(product, 1.0)
     return 1.0
 
 
 def failure_rate(s, day, product):
     if s["scenario"] == "device_problem" and product == "aeps" and day >= s["onset_day"] and not recovered(s, day):
         return s["fail_after"]  # the fingerprint scanner keeps failing
+    field_fail = s.get("field", {}).get("failure_after_onset", {})
+    if product in field_fail and day >= s["onset_day"] and not recovered(s, day):
+        return field_fail[product]
     return s["fail"][product]
 
 
@@ -222,6 +241,8 @@ def login_rate(s, day):
     rate = s["login_rate"]
     if s["scenario"] == "competitor_incentive" and onset is not None and day >= onset:
         rate *= 0.85  # still opens the app, but does less on it
+    if "field" in s and onset is not None and day >= onset:
+        rate *= s["field"].get("logins_after_onset", 1.0)
     return rate
 
 
@@ -257,8 +278,10 @@ def simulate_day(cfg, shops, day, rng):
     start = date.fromisoformat(cfg["start_date"])
     area, outage = cfg["area_event"], cfg["data_outage"]
     today = start + timedelta(days=day)
-    weekday = 0.55 if today.weekday() == 6 else 1.0   # Sundays are quiet
+    sunday = today.weekday() == 6
+    weekday = 0.55 if sunday else 1.0                 # Sundays are quiet
     month_start = today.day <= 10                     # pensions and benefits arrive early in the month
+    sunday_by_product = cfg.get("calendar", {}).get("sunday_multiplier", {})  # the field world changes this
     txns, logins, tickets = [], [], []
 
     for s in shops:
@@ -269,10 +292,14 @@ def simulate_day(cfg, shops, day, rng):
                          and day <= area.get("to_day", 10 ** 6))
         area_mult = area["multiplier"] if in_area_event else 1.0
 
+        field = s.get("field", {})
         for p in s["products_enabled"]:
-            demand = s["rates"][p] * weekday * area_mult * scenario_factor(s, day, p)
+            day_mult = weekday
+            if sunday:
+                day_mult = field.get("sunday_multiplier", {}).get(p, sunday_by_product.get(p, weekday))
+            demand = s["rates"][p] * day_mult * area_mult * scenario_factor(s, day, p)
             if p == "aeps":
-                demand *= 1.3 if month_start else 0.9
+                demand *= field.get("aeps_rush_multiplier", 1.3) if month_start else 0.9
             fail = failure_rate(s, day, p)
             attempts = poisson(rng, demand / (1 - fail))
             success = binomial(rng, attempts, 1 - fail)
@@ -324,7 +351,24 @@ CREATE INDEX idx_txn_shop ON daily_txns (shop_id, date);
 """
 
 
-def save_database(cfg, shops, txns, logins, tickets):
+def field_messages(cfg, shops, rng):
+    """What field-cause shops write to Eko, in the words shop owners used in the field."""
+    start = date.fromisoformat(cfg["start_date"])
+    out = []
+    for s in shops:
+        if "field" not in s:
+            continue
+        f = cfg["field_causes"][s["true_cause"]]
+        if f.get("says") and rng.random() < f.get("says_chance", 0.5):
+            # Sent in the last month (or since the problem began, if that is later).
+            day = rng.randint(max(s["onset_day"] + 1, cfg["history_days"] - 30), cfg["history_days"] - 1)
+            text = rng.choice(f["says"])
+            s["said"] = text
+            out.append(((start + timedelta(days=day)).isoformat(), s["shop_id"], "whatsapp", text))
+    return out
+
+
+def save_database(cfg, shops, txns, logins, tickets, messages=()):
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     if DB_PATH.exists():
         DB_PATH.unlink()
@@ -340,6 +384,7 @@ def save_database(cfg, shops, txns, logins, tickets):
     conn.executemany("INSERT INTO daily_txns VALUES (?,?,?,?,?,?,?)", txns)
     conn.executemany("INSERT INTO app_logins VALUES (?,?,?)", logins)
     conn.executemany("INSERT INTO support_tickets VALUES (?,?,?)", tickets)
+    conn.executemany("INSERT INTO shop_messages VALUES (?,?,?,?)", messages)
     start = date.fromisoformat(cfg["start_date"])
     last_day = start + timedelta(days=cfg["history_days"] - 1)
     conn.executemany("INSERT INTO meta VALUES (?,?)",
@@ -381,12 +426,14 @@ def print_summary(cfg, shops, txns, logins, tickets):
     print(f"Saved {DB_PATH.name} (what the worker sees) and {HIDDEN_WORLD_PATH.name} (hidden truth).")
 
 
-def main(quiet=False):
-    cfg = load_json(CONFIG_DIR / "simulation.json")
+def main(quiet=False, cfg=None):
+    """`cfg`: a changed copy of config/simulation.json, e.g. with the field-test shops added."""
+    cfg = cfg or load_json(CONFIG_DIR / "simulation.json")
     rng = random.Random(cfg["seed"])  # same seed -> same data every run
     shops = build_shops(cfg, rng)
     txns, logins, tickets = simulate(cfg, shops, rng)
-    save_database(cfg, shops, txns, logins, tickets)
+    messages = field_messages(cfg, shops, rng) if cfg.get("field_causes") else []
+    save_database(cfg, shops, txns, logins, tickets, messages)
     save_hidden_world(cfg, shops)
     if not quiet:
         print_summary(cfg, shops, txns, logins, tickets)

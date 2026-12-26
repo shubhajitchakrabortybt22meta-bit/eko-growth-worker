@@ -21,6 +21,7 @@ Run:  python -m src.detect
 import sqlite3
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+from math import comb, erfc, exp, sqrt
 from statistics import median
 
 from src.common import CONFIG_DIR, DB_PATH, PRODUCTS, REPORTS_DIR, load_json, rupees, save_json
@@ -37,6 +38,7 @@ def load_data(conn):
         "daily": defaultdict(lambda: defaultdict(int)),                          # shop -> day -> commission
         "by_product": defaultdict(lambda: defaultdict(lambda: defaultdict(int))),  # shop -> product -> day -> commission
         "aeps": defaultdict(dict),                                                 # shop -> day -> (attempts, success)
+        "dmt": defaultdict(dict),                                                  # shop -> day -> (attempts, success)
         "logins": defaultdict(lambda: defaultdict(int)),                           # shop -> day -> sessions
         "tickets": defaultdict(list),                                              # shop -> [(day, code)]
     }
@@ -48,8 +50,8 @@ def load_data(conn):
         day = date.fromisoformat(row["date"])
         data["daily"][row["shop_id"]][day] += row["commission_paise"]
         data["by_product"][row["shop_id"]][row["product"]][day] += row["commission_paise"]
-        if row["product"] == "aeps":
-            data["aeps"][row["shop_id"]][day] = (row["attempts"], row["success"])
+        if row["product"] in ("aeps", "dmt"):
+            data[row["product"]][row["shop_id"]][day] = (row["attempts"], row["success"])
     for row in conn.execute("SELECT * FROM app_logins"):
         data["logins"][row["shop_id"]][date.fromisoformat(row["date"])] += row["sessions"]
     for row in conn.execute("SELECT * FROM support_tickets"):
@@ -62,10 +64,11 @@ def load_data(conn):
 
 # ---------- facts about one shop ----------
 
-def shop_features(shop, data, as_of, gaps=frozenset()):
+def shop_features(shop, data, as_of, gaps=frozenset(), rush_days=10):
     """`gaps`: days when this shop's district had no transaction data (see find_data_gaps).
     Those days are left out of the money windows, and the window is scaled back to full
-    length, so missing data never looks like a drop."""
+    length, so missing data never looks like a drop.
+    `rush_days`: the first days of each month, when pensions and benefits arrive."""
     sid = shop["shop_id"]
     daily = data["daily"].get(sid, {})
     logins = data["logins"].get(sid, {})
@@ -97,10 +100,56 @@ def shop_features(shop, data, as_of, gaps=frozenset()):
     aeps = data["aeps"].get(sid, {})
     last7 = [aeps.get(as_of - timedelta(days=k), (0, 0)) for k in range(1, 8)]
     week_before = [aeps.get(as_of - timedelta(days=k), (0, 0)) for k in range(8, 15)]
+    dmt_tries = data.get("dmt", {}).get(sid, {})
+    dmt14 = [dmt_tries.get(as_of - timedelta(days=k), (0, 0)) for k in range(1, 15)]
+    by_product = data["by_product"].get(sid, {})
+
+    # Rush days and Sundays, over the last 12 weeks (missing-data days left out). Added after
+    # the field visits: a shop that runs out of cash can't grow on rush days, and one whose app
+    # balance runs out can't send money on Sundays. Neither shows in its monthly total.
+    window = [as_of - timedelta(days=k) for k in range(1, 85)]
+    window = [d for d in window if d >= first_day and d not in gaps]
+
+    def avg(series, days):
+        return sum(series.get(d, 0) for d in days) / len(days) if days else 0
+
+    # Counted in transactions, not rupees: transfer values vary a lot, counts don't.
+    # Rush days are compared with the rest of THE SAME month, so a shop that grew, shrank or
+    # had a device problem during the 12 weeks doesn't look like it ran out of cash.
+    aeps_c = {d: x for d, (_, x) in aeps.items()}
+    rest = [d for d in window if d.day > rush_days]
+    aeps_rest = avg(aeps_c, rest)
+    month_ratios, rush_counts = [], [0, 0, 0, 0]  # rush txns, other txns, rush days, other days
+    for ym in sorted({(d.year, d.month) for d in window}):
+        r_days = [d for d in window if (d.year, d.month) == ym and d.day <= rush_days]
+        o_days = [d for d in window if (d.year, d.month) == ym and d.day > rush_days]
+        if len(r_days) >= 5 and len(o_days) >= 8 and avg(aeps_c, o_days) > 0:
+            month_ratios.append(avg(aeps_c, r_days) / avg(aeps_c, o_days))
+            for i, v in enumerate((sum(aeps_c.get(d, 0) for d in r_days), sum(aeps_c.get(d, 0) for d in o_days),
+                                   len(r_days), len(o_days))):
+                rush_counts[i] += v
+    dmt_c = {d: x for d, (_, x) in dmt_tries.items()}
+    sundays = [d for d in window if d.weekday() == 6]
+    weekdays = [d for d in window if d.weekday() != 6]
+    others = {d: sum(by_product.get(p, {}).get(d, 0) for p in PRODUCTS if p != "dmt") for d in window}
+    dmt_week = avg(dmt_c, weekdays)
+    others_week = avg(others, weekdays)
+
+    # Withdrawals that stopped dead while the shop carries on with the rest (a dead device).
+    aeps_days = sorted(d for d, (_, x) in aeps.items() if x > 0)
+    last_aeps = aeps_days[-1] if aeps_days else None
+    aeps_regular_before = 0.0
+    if last_aeps:
+        before = [last_aeps - timedelta(days=k) for k in range(28)]
+        before = [d for d in before if d >= first_day and d not in gaps]
+        if before:
+            aeps_regular_before = sum(1 for d in before if aeps.get(d, (0, 0))[1] > 0) / len(before)
 
     return {
         "shop_id": sid,
         "history_days": history_days,
+        "active_share_12w": round(sum(1 for d in window if daily.get(d, 0) > 0) / len(window), 2) if window else 0,
+        "active_days_14d": sum(1 for k in range(1, 15) if daily.get(as_of - timedelta(days=k), 0) > 0),
         "last_txn": last_txn,
         "days_since_txn": days_since,
         "regular_share": round(regular_share, 2),
@@ -119,6 +168,21 @@ def shop_features(shop, data, as_of, gaps=frozenset()):
         "logins_last14": total(1, 14, logins, skip_gaps=False),
         "logins_prev28": total(15, 42, logins, skip_gaps=False),
         "by_product_30": {p: total(1, 30, data["by_product"].get(sid, {}).get(p, {})) for p in PRODUCTS},
+        "aeps_active_share_12w": round(sum(1 for d in window if aeps_c.get(d, 0) > 0) / len(window), 2) if window else 0,
+        "aeps_rush_ratio": round(median(month_ratios), 2) if len(month_ratios) >= 2 else None,
+        "aeps_rush_counts": rush_counts,
+        "aeps_rest_day_txns": round(aeps_rest, 1),
+        "dmt_active_share_12w": round(sum(1 for d in weekdays if dmt_c.get(d, 0) > 0) / len(weekdays), 2) if weekdays else 0,
+        "dmt_sunday_ratio": round(avg(dmt_c, sundays) / dmt_week, 2) if dmt_week and len(sundays) >= 6 else None,
+        "dmt_sundays": len(sundays),
+        "dmt_sunday_txns": sum(dmt_c.get(d, 0) for d in sundays),
+        "dmt_weekday_txns": round(dmt_week, 1),
+        "others_sunday_ratio": round(avg(others, sundays) / others_week, 2) if others_week and sundays else None,
+        "aeps_attempts_14d": sum(aeps.get(as_of - timedelta(days=k), (0, 0))[0] for k in range(1, 15)),
+        "days_since_aeps": (as_of - last_aeps).days if last_aeps else None,
+        "aeps_regular_before": round(aeps_regular_before, 2),
+        "dmt_attempts_14d": sum(a for a, _ in dmt14),
+        "dmt_success_14d": sum(x for _, x in dmt14),
         "tickets_30d": [code for d, code in data["tickets"].get(sid, []) if (as_of - d).days <= 30],
     }
 
@@ -250,6 +314,74 @@ def peer_product_stats(feats, shops):
     return stats
 
 
+def calendar_peers(feats, shops, rules):
+    """For each district, how a normal shop's withdrawals rise on rush days and how its money
+    transfers hold up on Sundays (medians over shops with enough volume). Compared with each
+    shop, these show cash or app balance running out, which a monthly total hides."""
+    rush, sunday = defaultdict(list), defaultdict(list)
+    for sid, f in feats.items():
+        if enough_for_rush(f, rules):
+            rush[shops[sid]["district"]].append(f["aeps_rush_ratio"])
+        if enough_for_sunday(f, rules):
+            sunday[shops[sid]["district"]].append(f["dmt_sunday_ratio"])
+    n = rules["liquidity_min_peer_shops"]
+    tries = sum(f["dmt_attempts_14d"] for f in feats.values())
+    ok = sum(f["dmt_success_14d"] for f in feats.values())
+    out = {"_network": {"dmt_fail_rate": round(1 - ok / tries, 4) if tries else None}}
+    for district in (set(rush) | set(sunday)) - {"_network"}:
+        out[district] = {"aeps_rush": round(median(rush[district]), 2) if len(rush[district]) >= n else None,
+                         "dmt_sunday": round(median(sunday[district]), 2) if len(sunday[district]) >= n else None}
+    return out
+
+
+def chance_at_least(k, n, p):
+    """Chance of k or more out of n when each happens with chance p (binomial tail)."""
+    if k <= 0:
+        return 1.0
+    if n > 1000:
+        z = (k - 0.5 - n * p) / sqrt(n * p * (1 - p))
+        return 0.5 * erfc(z / sqrt(2))
+    return max(0.0, 1.0 - sum(comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(min(k, n + 1))))
+
+
+def chance_rush_this_low(counts, usual):
+    """If this shop's rush days rose like the district's, how likely is a share of rush-day
+    withdrawals this low? (Normal approximation to the binomial; counts are in the hundreds.)"""
+    rush, other, rush_days, other_days = counts
+    n = rush + other
+    if not n or not rush_days or not other_days:
+        return 1.0
+    q = rush_days * usual / (rush_days * usual + other_days)
+    z = (rush + 0.5 - n * q) / sqrt(n * q * (1 - q))
+    return 0.5 * erfc(-z / sqrt(2))
+
+
+def chance_at_most(k, mean):
+    """Chance of k or fewer when mean is expected (Poisson)."""
+    term = total = exp(-mean)
+    for i in range(1, int(k) + 1):
+        term *= mean / i
+        total += term
+    return min(1.0, total)
+
+
+def steady(f, rules):
+    """Open nearly every day for the whole 12 weeks. A shop that stopped for a while (and came
+    back) would look like it has a rush-day or Sunday problem when it doesn't."""
+    return f["history_days"] >= rules["liquidity_min_history_days"] and f["active_share_12w"] >= rules["steady_min_active_share"]
+
+
+def enough_for_rush(f, rules):
+    return (f["aeps_rush_ratio"] is not None and steady(f, rules)
+            and f["aeps_active_share_12w"] >= rules["steady_min_active_share"]
+            and f["aeps_rest_day_txns"] >= rules["cash_min_withdrawals_a_day"])
+
+
+def enough_for_sunday(f, rules):
+    return (f["dmt_sunday_ratio"] is not None and steady(f, rules)
+            and f["dmt_active_share_12w"] >= 0.6 and f["dmt_weekday_txns"] >= rules["float_min_transfers_a_day"])
+
+
 # ---------- rules for one shop ----------
 
 def signal(rule, severity, says, **evidence):
@@ -257,7 +389,7 @@ def signal(rule, severity, says, **evidence):
     return {"rule": rule, "severity": severity, "says": says, "evidence": evidence}
 
 
-def shop_signals(shop, f, rules, peers, outage, area_dips, clusters):
+def shop_signals(shop, f, rules, peers, outage, area_dips, clusters, cal=None):
     sid, district = shop["shop_id"], shop["district"]
     if f["history_days"] < rules["min_history_days"]:
         return [signal("insufficient_data", "info",
@@ -328,6 +460,11 @@ def shop_signals(shop, f, rules, peers, outage, area_dips, clusters):
                                   f"{fail:.0%} of Aadhaar withdrawals failed in the last 7 days.",
                                   failure_rate=round(fail, 2), attempts=attempts))
 
+        # Four checks added after the field visits, Dec 2026 (docs/field-notes.md, build log E13).
+        # Switch: field_visit_checks (the field test turns them off for its 'before' run).
+        if rules.get("field_visit_checks", True):
+            sig += field_visit_signals(shop, f, rules, {**(cal or {}).get("_network", {}), **(cal or {}).get(district, {})})
+
         # Growth opportunity: a product that similar shops earn well from, but this shop doesn't offer.
         for p in PRODUCTS:
             peer = peers[shop["area_type"]][p]
@@ -345,6 +482,64 @@ def shop_signals(shop, f, rules, peers, outage, area_dips, clusters):
                 s["severity"] = "low"
                 s["says"] += f" The whole of {district} is down too, so this is probably not the shop's own problem."
     return sig, context
+
+
+def field_visit_signals(shop, f, rules, here):
+    """Findings from what shop owners told us in the field visits. `here`: the district's
+    usual rush-day and Sunday patterns (calendar_peers)."""
+    sig, district = [], shop["district"]
+
+    # Withdrawals that stopped dead: no failed attempts either, because the owner stopped
+    # trying. In the data this looks like a rival app.
+    dead_after = rules.get("product_stopped_days")
+    if (dead_after and "aeps" in shop["products"] and f["days_since_aeps"] is not None
+            and f["days_since_aeps"] >= dead_after and f["aeps_attempts_14d"] == 0
+            and f["aeps_regular_before"] >= rules["regular_shop_min_active_share"]
+            and f["active_days_14d"] >= rules["product_stopped_min_active_days"]):  # the rest carried on all along
+        left = rules["kyc_lapse_days"] - f["days_since_aeps"]
+        sig.append(signal("product_stopped", "high",
+                          f"No Aadhaar withdrawals for {f['days_since_aeps']} days, not even failed attempts, though it did them "
+                          f"on {f['aeps_regular_before']:.0%} of days before. Its other services carry on. "
+                          + (f"{left} days left before AePS needs fresh KYC." if left > 0 else "AePS now needs fresh KYC."),
+                          product="aeps", days_without=f["days_since_aeps"], regular_before=f["aeps_regular_before"],
+                          kyc_days_left=max(0, left)))
+
+    # Failed money transfers: the customer's money is stuck until the refund comes. Flagged
+    # only when that many failures would almost never happen by chance at the network's rate.
+    tries, base = f["dmt_attempts_14d"], here.get("dmt_fail_rate")
+    if base and tries >= rules["transfer_failure_min_attempts"]:
+        failed = tries - f["dmt_success_14d"]
+        t_fail = failed / tries
+        if t_fail >= rules["transfer_failure_rate"] and chance_at_least(failed, tries, base) < rules["max_chance"]:
+            sig.append(signal("transfer_failures", "high",
+                              f"{t_fail:.0%} of money transfers failed in the last 14 days ({tries - f['dmt_success_14d']} of {tries}).",
+                              failure_rate=round(t_fail, 2), attempts=tries))
+
+    # Cash running out on rush days.
+    r, usual = f["aeps_rush_ratio"], here.get("aeps_rush")
+    device_trouble = f["aeps_attempts_7d"] >= 10 and 1 - f["aeps_success_7d"] / f["aeps_attempts_7d"] >= rules["high_failure_rate"]
+    if (usual and enough_for_rush(f, rules) and not device_trouble and r < rules["cash_rush_ratio"] * usual
+            and chance_rush_this_low(f["aeps_rush_counts"], usual) < rules["max_chance"]):
+        missed = round((usual - r) * f["aeps_rest_day_txns"] * rules["rush_days_of_month"])
+        sig.append(signal("cash_runs_out", "medium",
+                          f"On rush days (1st to {rules['rush_days_of_month']}th) withdrawals here are {r:.1f}x a normal day; "
+                          f"at other shops in {district} they are {usual:.1f}x. About {missed} withdrawals a month don't happen. "
+                          "The shop may be running out of cash on its busiest days.",
+                          shop_rush_ratio=r, district_rush_ratio=usual, missed_withdrawals_a_month=missed))
+
+    # App balance running out on Sundays, when banks are shut.
+    r, usual = f["dmt_sunday_ratio"], here.get("dmt_sunday")
+    open_sundays = (f["others_sunday_ratio"] or 0) >= rules["open_on_sunday_min_ratio"]
+    expected = (f["dmt_weekday_txns"] * usual * f["dmt_sundays"]) if usual and f["dmt_sunday_ratio"] is not None else 0
+    if (usual and enough_for_sunday(f, rules) and open_sundays and r < rules["float_sunday_ratio"] * usual
+            and chance_at_most(f["dmt_sunday_txns"], expected) < rules["max_chance"]):
+        missed = round((usual - r) * f["dmt_weekday_txns"] * 4)
+        sig.append(signal("balance_runs_out_sunday", "medium",
+                          f"On Sundays money transfers here are {r:.0%} of a weekday; at other shops in {district} "
+                          f"they are {usual:.0%}. The shop is open (other services carry on), so the app balance "
+                          f"may run out when banks are shut. About {missed} transfers a month don't happen.",
+                          shop_sunday_ratio=r, district_sunday_ratio=usual, missed_transfers_a_month=missed))
+    return sig
 
 
 def case_status(signals):
@@ -369,7 +564,7 @@ def run_detection(conn, rules, as_of=None):
     as_of = as_of or data["data_until"] + timedelta(days=1)  # the morning after the latest data
     shops = data["shops"]
     gaps = find_data_gaps(data, shops, rules, as_of)
-    feats = {sid: shop_features(shop, data, as_of, gaps.get(shop["district"], frozenset()))
+    feats = {sid: shop_features(shop, data, as_of, gaps.get(shop["district"], frozenset()), rules["rush_days_of_month"])
              for sid, shop in shops.items()}
 
     outages = find_data_outages(feats, shops, rules)
@@ -377,12 +572,13 @@ def run_detection(conn, rules, as_of=None):
     area_dips = find_area_dips(feats, shops, rules, skip_districts=set(outages))
     clusters = find_distributor_clusters(feats, shops, rules, outage_shops)
     peers = peer_product_stats(feats, shops)
+    cal = calendar_peers(feats, shops, rules)
 
     cases = []
     weight = rules["severity_weight"]
     for sid, shop in shops.items():
         f = feats[sid]
-        sigs, context = shop_signals(shop, f, rules, peers, outages.get(shop["district"]), area_dips, clusters)
+        sigs, context = shop_signals(shop, f, rules, peers, outages.get(shop["district"]), area_dips, clusters, cal)
         usual = max(f["earn_last30"], f["earn_prev30"], f["earn_3m_ago"])
         top = max((weight[s["severity"]] for s in sigs), default=0)
         cases.append({
@@ -410,6 +606,7 @@ def run_detection(conn, rules, as_of=None):
                 "earn_last7_paise": f["earn_last7"],
                 "usual_week_paise": round(max(f["earn_prev28"] / 4, f["earn_prev30"] / 30 * 7, f["earn_3m_ago"] / 30 * 7)),
                 "aeps_attempts_7d": f["aeps_attempts_7d"],
+                "aeps_failed_7d": f["aeps_attempts_7d"] - f["aeps_success_7d"],
                 "aeps_failure_7d": round(1 - f["aeps_success_7d"] / f["aeps_attempts_7d"], 2) if f["aeps_attempts_7d"] else None,
             },
         })
@@ -419,7 +616,7 @@ def run_detection(conn, rules, as_of=None):
         "data_until": data["data_until"],
         "summary": dict(Counter(c["status"] for c in cases)),
         "group_findings": {"data_outages": outages, "area_dips": area_dips, "distributor_clusters": clusters,
-                           "data_gaps": {d: sorted(days) for d, days in gaps.items()}},
+                           "data_gaps": {d: sorted(days) for d, days in gaps.items()}, "calendar_peers": cal},
         "peer_product_stats": peers,
         "cases": cases,
     }

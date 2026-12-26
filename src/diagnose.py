@@ -78,7 +78,8 @@ def rules_diagnosis(ctx):
         if "COMMISSION_QUERY" in tickets:
             ev.append(f"Asked about commission rates {tickets['COMMISSION_QUERY']['count']} time(s) in 60 days.")
             conf += 0.3
-        if before and now >= 0.7 * before:
+        if before and now >= 0.7 * before and "product_stopped" not in rules:
+            # (When one service stopped dead, the owner opens the app for the others; that says nothing about a rival.)
             ev.append(f"Still opens the app ({now:.1f} times a day, was {before:.1f}).")
             conf += 0.15
         cause = "competitor_incentive" if conf >= 0.6 else "unknown"
@@ -86,8 +87,33 @@ def rules_diagnosis(ctx):
         missing.append("Ask whether they now use another app, and why.")
 
     if any(c.startswith("area_dip") for c in group):
-        causes.append(_cause("area_wide_slowdown", 0.7, ["The whole district is down by a similar amount."],
+        # One service stopping dead, or a pattern that has lasted three months, is not explained
+        # by this month's area slowdown.
+        own = rules.keys() & {"product_stopped", "cash_runs_out", "balance_runs_out_sunday"}
+        causes.append(_cause("area_wide_slowdown", 0.45 if own else 0.7,
+                             ["The whole district is down by a similar amount."],
                              ["A local event (harvest, strike, festival) is the cause."]))
+
+    # From the field visits (docs/field-notes.md).
+    if "product_stopped" in rules:
+        says = rules["product_stopped"]["says"]
+        causes.append(_cause("device_problem", 0.5, [says],
+                             ["The fingerprint device is dead or its RD service expired, so the owner stopped trying "
+                              "(a shop in the field visits had exactly this)."]))
+        causes.append(_cause("competitor_incentive", 0.4, [says], ["Withdrawals moved to a rival app."]))
+        missing.append("Ask whether the fingerprint device works.")
+    if "transfer_failures" in rules:
+        # Failures we can see in our own data come before a guess about a rival we can't see.
+        causes.append(_cause("unknown", 0.65, [rules["transfer_failures"]["says"]],
+                             ["Customers wait for refunds; shop owners said this is what makes them try another app. "
+                              "No cause in the playbook fits, so a person should ask."]))
+        missing.append("Ask whether customers are waiting for refunds.")
+    if "cash_runs_out" in rules:
+        causes.append(_cause("cash_shortage", 0.6, [rules["cash_runs_out"]["says"]],
+                             ["The shop runs out of cash on rush days. It could also be shut on some of them."]))
+    if "balance_runs_out_sunday" in rules:
+        causes.append(_cause("float_shortage", 0.6, [rules["balance_runs_out_sunday"]["says"]],
+                             ["The app balance runs out while banks are shut, and the owner can't top it up."]))
 
     if "missing_product" in rules:
         s = rules["missing_product"]

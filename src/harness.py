@@ -158,6 +158,10 @@ class Harness:
 
     def _execute(self, key, target, action_id, action, values, detail):
         if action["channel"] == "whatsapp":
+            # Every message says who it is from (field visits: owners ignore unsigned messages).
+            contacts = self.templates.get("_contact_by_district", {})
+            district = (self.shops.get(target) or {}).get("district")
+            values = {"contact": contacts.get(district, contacts.get("default", "Eko")), **values}
             last_error = None
             for attempt in range(1, self.perm["max_retries"] + 2):
                 try:

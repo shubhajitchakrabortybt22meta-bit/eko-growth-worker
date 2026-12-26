@@ -41,19 +41,26 @@ MAIN_SIGNAL_ORDER = ["kyc_lapsed", "kyc_deadline_near", "dormant", "stopped_rece
                      "sudden_drop", "declining_month", "long_decline", "missing_product"]
 
 
-def template_values(case, action_id, peers):
-    """The only things that can go into a message: a few numbers and a product name."""
+def template_values(case, action_id, peers, templates=None):
+    """The only things that can go into a message: a few of the shop's own numbers, a product
+    name and the area contact. Never free text."""
+    t = templates or load_json(CONFIG_DIR / "templates.json")
+    contacts = t["_contact_by_district"]
+    values = {"contact": contacts.get(case["district"], contacts["default"])}
+    f = case["facts"]
     if action_id == "wa_device_help":
-        fail = case["facts"].get("aeps_failure_7d")
-        return {"failure_rate": f"{fail:.0%}" if fail is not None else "kai"}
-    if action_id == "wa_earnings_reminder":
-        return {"usual_month": case["usual_monthly_commission"]}
-    if action_id == "wa_product_offer":
+        values.update(attempts=f["aeps_attempts_7d"], failed=f["aeps_failed_7d"])
+    elif action_id == "wa_earnings_reminder":
+        values.update(last_week=rupees(f["earn_last7_paise"]), usual_week=rupees(f["usual_week_paise"]))
+    elif action_id == "wa_product_offer":
         p = missing_product(case) or "aeps"
-        return {"product": p.upper(), "typical_month": rupees(peers[case["area_type"]][p]["typical_month_paise"])}
-    if action_id == "wa_kyc_reminder":
-        return {"days_since": case["facts"]["days_since_txn"]}
-    return {}
+        about = t["_product_facts"][p]
+        typical = peers[case["area_type"]][p]["typical_month_paise"]
+        values.update(product=about["name"], typical_month=rupees(typical), minutes=about["minutes"], setup=about["setup"],
+                      per_day=max(1, round(typical / 100 / about["commission_rupees"] / 30)))
+    elif action_id == "wa_kyc_reminder":
+        values["days_since"] = f["days_since_txn"]
+    return values
 
 
 def missing_product(case):
@@ -86,11 +93,13 @@ def read_new_messages(eko, conn, reader, today):
 
 
 def run_day(as_of=None, diagnoser_kind=None, model=None, fresh=True, seed=1, ai_call=None, quiet=False, holdout=(),
-            reader_kind=None):
+            reader_kind=None, rule_changes=None):
     """One working day. `holdout` = shops left alone on purpose (the comparison group).
     `reader_kind`: who reads shop replies (rules or gemini). Default: config/models.json
-    "reply_reader", or the same as the diagnoser."""
-    rules = load_json(CONFIG_DIR / "rules.json")
+    "reply_reader", or the same as the diagnoser.
+    `rule_changes`: settings that replace ones in config/rules.json for this run only
+    (the field test uses it to compare the worker with and without the field-visit checks)."""
+    rules = {**load_json(CONFIG_DIR / "rules.json"), **(rule_changes or {})}
     playbook = load_json(CONFIG_DIR / "playbook.json")
     permissions = load_json(CONFIG_DIR / "permissions.json")
 

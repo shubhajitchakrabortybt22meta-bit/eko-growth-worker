@@ -15,6 +15,7 @@ from src.diagnose import BadDiagnosis, Diagnoser, check_ai_answer
 from src.harness import Harness
 
 TODAY = date(2026, 12, 21)
+EARNINGS_VALUES = {"contact": "Eko support team", "last_week": "Rs 50", "usual_week": "Rs 100"}
 SHOPS = {
     "S1": {"shop_id": "S1", "district": "Amritsar", "whatsapp_status": "consented"},
     "S2": {"shop_id": "S2", "district": "Amritsar", "whatsapp_status": "opted_out"},
@@ -54,14 +55,14 @@ class HarnessTests(unittest.TestCase):
 
     def test_no_whatsapp_without_consent(self):
         h = self.harness()
-        self.assertEqual(h.request("S2", "wa_earnings_reminder", values={"usual_month": "Rs 100"})["status"], "denied")
-        self.assertEqual(h.request("S3", "wa_earnings_reminder", values={"usual_month": "Rs 100"})["status"], "denied")
+        self.assertEqual(h.request("S2", "wa_earnings_reminder", values=EARNINGS_VALUES)["status"], "denied")
+        self.assertEqual(h.request("S3", "wa_earnings_reminder", values=EARNINGS_VALUES)["status"], "denied")
         self.assertEqual(self.outbox_count("S2") + self.outbox_count("S3"), 0)
 
     def test_same_action_twice_is_skipped(self):
         h = self.harness()
-        self.assertEqual(h.request("S1", "wa_earnings_reminder", values={"usual_month": "Rs 100"})["status"], "done")
-        self.assertEqual(h.request("S1", "wa_earnings_reminder", values={"usual_month": "Rs 100"})["status"], "duplicate")
+        self.assertEqual(h.request("S1", "wa_earnings_reminder", values=EARNINGS_VALUES)["status"], "done")
+        self.assertEqual(h.request("S1", "wa_earnings_reminder", values=EARNINGS_VALUES)["status"], "duplicate")
         self.assertEqual(self.outbox_count("S1"), 1)
 
     def test_rerunning_the_whole_day_sends_nothing_new(self):
@@ -80,7 +81,7 @@ class HarnessTests(unittest.TestCase):
 
     def test_timeout_after_sending_does_not_double_send(self):
         # 1st try: timeout (0.0 < chance) that happened AFTER sending (0.0 < 0.5). 2nd try: sees it went out.
-        r = self.harness(FixedRandom([0.0, 0.0])).request("S1", "wa_earnings_reminder", values={"usual_month": "Rs 100"})
+        r = self.harness(FixedRandom([0.0, 0.0])).request("S1", "wa_earnings_reminder", values=EARNINGS_VALUES)
         self.assertEqual(r["status"], "done")
         self.assertEqual(self.outbox_count("S1"), 1)
         retries = self.conn.execute("SELECT COUNT(*) FROM audit_log WHERE status = 'retry'").fetchone()[0]
@@ -88,7 +89,7 @@ class HarnessTests(unittest.TestCase):
 
     def test_provider_down_before_sending_fails_without_sending(self):
         down = FixedRandom([0.0, 0.9, 0.0, 0.9, 0.0, 0.9])  # three timeouts, all before sending
-        r = self.harness(down).request("S1", "wa_earnings_reminder", values={"usual_month": "Rs 100"})
+        r = self.harness(down).request("S1", "wa_earnings_reminder", values=EARNINGS_VALUES)
         self.assertEqual(r["status"], "failed")
         self.assertEqual(self.outbox_count("S1"), 0)
 

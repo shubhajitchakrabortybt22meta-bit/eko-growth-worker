@@ -12,7 +12,8 @@ Plain rules, no AI, checked in this order:
      moves to the front, and one that keeps failing moves to the back.
   6. Add a KYC reminder near the 90-day limit, and a field visit request for big
      shops with a serious problem (a person approves visits).
-  7. No WhatsApp consent: skip WhatsApp steps.
+  7. No WhatsApp consent: skip WhatsApp steps. A dead device (no withdrawals at all) skips
+     them too: a self-help guide can't fix it (field visits, Dec 2026).
 
 The harness checks every action again before anything happens.
 """
@@ -94,6 +95,9 @@ def plan_actions(case, diagnosis, profile, memory, playbook, permissions, today,
     ladder, learned = order_by_learning(playbook["ladder"][ladder_cause], ladder_cause, rates)
     if learned:
         why += " " + learned
+    if ladder_cause == "device_problem" and "product_stopped" in signals:
+        ladder = [a for a in ladder if playbook["actions"][a]["channel"] != "whatsapp"]
+        why += " The device looks dead (no attempts at all), so a WhatsApp guide won't fix it."
 
     has_whatsapp = profile["whatsapp_status"] == permissions["whatsapp_needs_status"]
     chosen = next((a for a in ladder if a not in tried

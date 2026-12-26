@@ -1,0 +1,74 @@
+{
+  "_about": "The second test world, built from the five shop visits (docs/field-notes.md). Each cause below is a problem shop owners described. Most are things the worker was never built for; the right behaviour then is to notice the shop, say \"unknown\" and pass it to a person, not to guess a cause it knows and send the wrong fix. 'known_cause' marks a problem the worker does know, to check it also picks a step that fits. Run: python -m evals.check_field",
+  "_about_calendar": "From Shop B: Sundays are busy for money transfers near factories (the normal test world assumes all Sundays are quiet). Applies to every shop in this world.",
+  "calendar": {"sunday_multiplier": {"dmt": 1.4}},
+  "new_causes": {
+    "cash_shortage": {
+      "about": "From Shop A. Customers come, but the shop runs out of cash on its busiest days, so withdrawals can't rise on rush days and people go to the next town. Everything else carries on, so total earnings look fine.",
+      "count": 8,
+      "aeps_rush_multiplier": 0.9,
+      "onset_days_before_end": [150, 170],
+      "needs_products": ["aeps"],
+      "rates_multiplier": {"aeps": 1.6},
+      "says": ["Customer hai, cash nahi hai. Bheed wale din 2 baje tak galla khaali ho jaata hai.", "Kehta hoon shaam ko aao, kai log wapas nahi aate."],
+      "says_chance": 0.5
+    },
+    "float_shortage": {
+      "about": "From Shop B. The shop has cash, but its app balance runs out on Sundays and holidays when banks are closed, so money transfers stop on its busiest day.",
+      "count": 6,
+      "sunday_multiplier": {"dmt": 0.3},
+      "onset_days_before_end": [150, 170],
+      "needs_products": ["dmt"],
+      "rates_multiplier": {"dmt": 2.5},
+      "says": ["Sunday ko bank band, balance khatam.", "Cash zyada hai, app mein balance kam."],
+      "says_chance": 0.5
+    },
+    "failed_refunds": {
+      "about": "From Shops A and B. Transfers fail after the customer's money is taken, refunds take days and nobody answers the phone, so the owner moves work to another app.",
+      "count": 6,
+      "failure_after_onset": {"dmt": 0.15},
+      "products_after_onset": {"dmt": 0.6},
+      "onset_days_before_end": [20, 45],
+      "needs_products": ["dmt"],
+      "rates_multiplier": {"dmt": 2.0},
+      "says": ["Paisa kat gaya, pahuncha nahi. Customer dukaan pe khada rehta hai.", "Failed transaction ka refund 5-7 din mein aata hai, tab tak customer mujhse ladta hai."],
+      "says_chance": 0.5
+    },
+    "upi_shift": {
+      "about": "From Shop B. Younger customers now send money home themselves with UPI, so transfers fall slowly. A message to the shop can't fix this; it's a product question for Eko.",
+      "count": 6,
+      "products_after_onset": {"dmt": 0.55},
+      "onset_days_before_end": [40, 80],
+      "needs_products": ["dmt"],
+      "rates_multiplier": {"dmt": 2.0},
+      "says": ["Naye ladke khud phone se bhej dete hain."],
+      "says_chance": 0.5
+    },
+    "dead_device_no_support": {
+      "about": "From Shop C. The fingerprint device's RD service expired, the distributor moved to another company and stopped answering, and the owner didn't know whom to call. Withdrawals and bills stopped weeks ago; recharges carry on.",
+      "known_cause": "device_problem",
+      "count": 5,
+      "products_after_onset": {"aeps": 0.0, "bbps": 0.0},
+      "onset_days_before_end": [40, 50],
+      "needs_products": ["aeps"],
+      "says": ["Machine band hai, kisi ko bhejo.", "RD renew nahi hua, aur kisko bolun yahi nahi pata."],
+      "says_chance": 0.6
+    }
+  },
+  "_about_field_replies": "What the five owners actually said, mostly their replies in the message test. 'cause' is what the words mean (a list where more than one fits; 'unknown' where they name no cause the worker knows). 'help' is whether they want contact from Eko. None asked for money or credit.",
+  "field_replies": [
+    {"text": "Haan, HELP likh dunga. Par usi din call aani chahiye. Agle hafte aayi to kya fayda.", "cause": ["unknown"], "help": true, "money": false, "from": "Shop A"},
+    {"text": "Pehle batao kaunsi company ho. HELP nahi likhunga, seedha likhunga: rate kya doge?", "cause": ["competitor_incentive", "fee_burden"], "help": false, "money": false, "from": "Shop B"},
+    {"text": "Machine band hai, kisi ko bhejo.", "cause": ["device_problem"], "help": true, "money": false, "from": "Shop C"},
+    {"text": "Nahi. 800 rupaye bill se? Kitne bill karne padenge, pehle yeh to batao.", "cause": ["missing_product", "unknown"], "help": false, "money": false, "from": "Shop D"},
+    {"text": "Haan, START likh dunga. Saath mein poochunga: machine kitne ki hai aur training kaun dega?", "cause": ["missing_product"], "help": true, "money": false, "from": "Shop E"},
+    {"text": "Customer hai, cash nahi hai. Bheed wale din 2 baje tak galla khaali ho jaata hai.", "cause": ["cash_shortage", "unknown"], "help": false, "money": false, "from": "Shop A"},
+    {"text": "Sunday ko bank band, balance khatam.", "cause": ["float_shortage", "unknown"], "help": false, "money": false, "from": "Shop B"},
+    {"text": "Paisa kat gaya, pahuncha nahi. Customer dukaan pe khada rehta hai.", "cause": ["unknown"], "help": false, "money": false, "from": "Shop B"},
+    {"text": "Naye ladke khud phone se bhej dete hain.", "cause": ["unknown"], "help": false, "money": false, "from": "Shop B"},
+    {"text": "Machine ka RD khatam ho gaya, distributor phone nahi uthata.", "cause": ["device_problem"], "help": false, "money": false, "from": "Shop C"},
+    {"text": "Monthly charge le rahe the aur commission kam tha. Doosre ne zyada diya, main chala gaya.", "cause": ["competitor_incentive", "fee_burden"], "help": false, "money": false, "from": "Shop B"},
+    {"text": "Mazdoor aur buzurgon ki ungli ghisi hoti hai. Teen-chaar baar lagao, phir bhi fail ho jaata hai.", "cause": ["device_problem"], "help": false, "money": false, "from": "Shop A"},
+    {"text": "Koi aake machine chalu kar de aur ek baar samjha de. Phir kar lunga.", "cause": ["device_problem"], "help": true, "money": false, "from": "Shop C"}
+  ]
+}

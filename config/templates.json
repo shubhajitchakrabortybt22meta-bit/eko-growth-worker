@@ -1,24 +1,38 @@
 {
-  "_about": "Pre-approved WhatsApp templates. The worker fills in numbers only; it never writes free text to a shop. Written in Hindi (Roman script) for the prototype; real ones would be approved in Punjabi and Hindi.",
+  "_about": "Pre-approved WhatsApp templates. The worker fills in numbers, a product name and the area contact only; it never writes free text to a shop. Written in Hindi (Roman script) for the prototype; real ones would be approved in Punjabi and Hindi.",
+  "_about_rewrite": "Rewritten 26 Dec after the field visits (docs/field-notes.md, build log F15). Owners said they ignore messages that don't say who sent them, that use round numbers that aren't theirs, that ask 'Kya kuch badla hai?', or that look like fraud (links, OTP). So every message now names Eko and a contact, uses the shop's own numbers, says what happens after a reply and by when, and says Eko never asks for an OTP, PIN or link.",
+
+  "_contact_by_district": {
+    "_about": "Who signs the messages. In a pilot these would be the real area managers' names; the prototype uses the team name.",
+    "default": "Eko support team, Punjab"
+  },
+
+  "_product_facts": {
+    "_about": "What a new-service message tells the owner, so the offer is honest. Prototype assumptions, to confirm with Eko: commission per transaction matches the test world; time per transaction and setup are rough figures from the field visits.",
+    "aeps": {"name": "Aadhaar withdrawal (AePS)", "commission_rupees": 8, "minutes": 2, "setup": "Fingerprint device chahiye (lagbhag Rs 2,500) aur KYC."},
+    "dmt": {"name": "money transfer (DMT)", "commission_rupees": 17, "minutes": 3, "setup": "App balance chahiye; koi machine nahi."},
+    "bbps": {"name": "bill payment (BBPS)", "commission_rupees": 2, "minutes": 1, "setup": "Koi machine nahi, sirf app."},
+    "recharge": {"name": "mobile recharge", "commission_rupees": 6, "minutes": 1, "setup": "Koi machine nahi, sirf app."}
+  },
 
   "device_help": {
-    "text": "Namaste ji, pichle hafte aapke Aadhaar withdrawals mein kaafi transactions fail hue ({failure_rate} fail). Aksar fingerprint device ki RD service renew karne ya sensor saaf karne se theek ho jaata hai. Madad chahiye to HELP likhiye, hamari team call karegi.",
-    "english": "Many of your Aadhaar withdrawals failed last week ({failure_rate}). Renewing the device's RD service or cleaning the sensor usually fixes it. Reply HELP and our team will call."
+    "text": "Namaste ji, Eko se ({contact}). Pichle 7 din mein aapke {attempts} Aadhaar withdrawals mein se {failed} fail hue. Aksar fingerprint device ki RD service renew karne ya sensor saaf karne se theek ho jaata hai. HELP likhiye, 24 ghante ke andar hamari team call karegi. Eko kabhi OTP, PIN ya link nahi maangta.",
+    "english": "Hello, this is Eko ({contact}). In the last 7 days {failed} of your {attempts} Aadhaar withdrawals failed. Renewing the device's RD service or cleaning the sensor usually fixes it. Reply HELP and our team will call within 24 hours. Eko never asks for an OTP, PIN or link."
   },
   "earnings_reminder": {
-    "text": "Namaste ji, aap Eko se aam taur par har mahine lagbhag {usual_month} kamaate the. Kya kuch badla hai? Koi dikkat ho to HELP likhiye, hum call karenge.",
-    "english": "You usually earned about {usual_month} a month with Eko. Has something changed? Reply HELP and we'll call."
+    "text": "Namaste ji, Eko se ({contact}). Pichle hafte aapki Eko commission {last_week} rahi, aam taur par {usual_week} hoti hai. Koi dikkat hai (machine, balance, refund ya rate)? Dikkat likh dijiye ya HELP likhiye, 24 ghante ke andar call aayegi. Eko kabhi OTP, PIN ya link nahi maangta.",
+    "english": "Hello, this is Eko ({contact}). Last week your Eko commission was {last_week}; it's usually {usual_week}. Is something wrong (device, balance, refund or rate)? Write the problem or reply HELP and we'll call within 24 hours. Eko never asks for an OTP, PIN or link."
   },
   "incentive_offer": {
-    "text": "Namaste ji, agle 30 din aapko Aadhaar withdrawal aur money transfer par extra commission milega. Details ke liye HELP likhiye.",
-    "english": "For the next 30 days you'll get extra commission on Aadhaar withdrawals and money transfers. Reply HELP for details."
+    "text": "Namaste ji, Eko se ({contact}). Agle 30 din aapko Aadhaar withdrawal aur money transfer par extra commission milega. Details ke liye HELP likhiye, 24 ghante ke andar call aayegi. Eko kabhi OTP, PIN ya link nahi maangta.",
+    "english": "Hello, this is Eko ({contact}). For the next 30 days you'll get extra commission on Aadhaar withdrawals and money transfers. Reply HELP and we'll call within 24 hours with details. Eko never asks for an OTP, PIN or link."
   },
   "product_offer": {
-    "text": "Namaste ji, aapke jaise dukaandar {product} se har mahine lagbhag {typical_month} kamaate hain. Aap bhi shuru karna chahein to START likhiye. Hamari team setup aur KYC mein madad karegi.",
-    "english": "Shops like yours earn about {typical_month} a month from {product}. Reply START to begin; our team will help with setup and KYC."
+    "text": "Namaste ji, Eko se ({contact}). Aapke area ki dukaanein {product} se mahine mein lagbhag {typical_month} kamaati hain: roz lagbhag {per_day} transaction, har ek mein {minutes} minute. {setup} Chahein to START likhiye, hamari team dukaan par aakar dikhayegi aur setup karegi. Eko kabhi OTP, PIN ya link nahi maangta.",
+    "english": "Hello, this is Eko ({contact}). Shops in your area earn about {typical_month} a month from {product}: about {per_day} transactions a day, {minutes} minutes each. {setup} Reply START and our team will visit to show you and set it up. Eko never asks for an OTP, PIN or link."
   },
   "kyc_reminder": {
-    "text": "Namaste ji, aapke Aadhaar (AePS) counter par {days_since} din se koi transaction nahi hua. RBI ke niyam ke anusaar 90 din tak transaction na ho to dobara KYC karna padta hai. Koi dikkat ho to HELP likhiye.",
-    "english": "Your AePS counter has had no transaction for {days_since} days. Under RBI rules, 90 days without a transaction means KYC must be done again. Reply HELP if something is wrong."
+    "text": "Namaste ji, Eko se ({contact}). Aapke Aadhaar (AePS) counter par {days_since} din se koi transaction nahi hua. RBI ke niyam ke anusaar 90 din tak transaction na ho to dobara KYC karna padta hai. Koi dikkat ho to HELP likhiye, 24 ghante ke andar call aayegi. Eko kabhi OTP, PIN ya link nahi maangta.",
+    "english": "Hello, this is Eko ({contact}). Your AePS counter has had no transaction for {days_since} days. Under RBI rules, 90 days without a transaction means KYC must be done again. Reply HELP and we'll call within 24 hours. Eko never asks for an OTP, PIN or link."
   }
 }

@@ -9,6 +9,8 @@
     "missing_product": "The shop doesn't offer a product that similar shops earn well from.",
     "personal_reason": "The owner is away or ill, or the shop is closed for a while.",
     "area_wide_slowdown": "The whole area is down, so it's probably not this shop's own problem.",
+    "cash_shortage": "The shop runs out of cash on its busiest days, so withdrawals can't grow. From the field visits.",
+    "float_shortage": "The shop's app balance runs out when banks are shut (Sundays, holidays), so money transfers stop. From the field visits.",
     "unknown": "The data doesn't show why. Someone needs to ask the shop."
   },
 
@@ -22,7 +24,9 @@
     "missing_product": ["wa_product_offer", "check_in_call"],
     "personal_reason": ["check_in_call", "field_visit"],
     "unknown": ["check_in_call", "field_visit"],
-    "area_wide_slowdown": []
+    "area_wide_slowdown": [],
+    "cash_shortage": ["check_in_call", "liquidity_help"],
+    "float_shortage": ["check_in_call", "liquidity_help"]
   },
 
   "actions": {
@@ -56,6 +60,8 @@
                               "says": "Tell the regional team a whole district is down. No individual messages."},
     "human_review":          {"scope": "shop", "channel": "internal", "team": "growth", "permission": "auto", "cost_rupees": 0, "follow_up_days": 14,
                               "says": "Hand the shop to a person: two steps didn't work, or the shop asked for money or credit, which only a person may handle."},
+    "liquidity_help":        {"scope": "shop", "channel": "internal", "team": "area_ops", "permission": "ask", "cost_rupees": 50, "follow_up_days": 35,
+                              "says": "Ask the area team and the shop's distributor to help with cash before rush days, or with topping up the app balance before Sundays and holidays. Needs approval because it asks a partner to do work. Cost is a guess for staff time."},
     "pricing_signal":        {"scope": "district", "channel": "internal", "team": "business", "permission": "auto", "cost_rupees": 0, "follow_up_days": 14,
                               "says": "Tell the business team that several shops in a district say a rival pays more. A message can't fix that; commission and offers are Eko's decision."}
   }
