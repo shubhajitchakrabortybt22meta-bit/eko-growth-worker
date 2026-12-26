@@ -30,8 +30,8 @@ from src.common import CONFIG_DIR, DB_PATH, REPORTS_DIR, load_json, rupees, save
 from src.detect import run_detection
 from src.diagnose import Diagnoser
 from src.harness import Harness
-from src.followup import learned_rates, run_followups
-from src.memory import build_context, recent_tickets, shop_memory, shop_said
+from src.followup import learned_rates, normal_week_factor, run_followups
+from src.memory import build_context, last_recovery, recent_tickets, shop_memory, shop_said
 from src.planner import plan_actions
 from src.llm import LLMError
 from src.replies import ReplyReader
@@ -131,6 +131,7 @@ def run_day(as_of=None, diagnoser_kind=None, model=None, fresh=True, seed=1, ai_
     # Did earlier actions work? Score them and learn.
     log["followups"] = run_followups(conn, cases, today)
     rates = learned_rates(conn)
+    week_factor = normal_week_factor(cases)
 
     # New messages from shops. Code, not AI, decides what happens with money requests.
     for m in read_new_messages(eko, conn, reader, today):
@@ -179,7 +180,7 @@ def run_day(as_of=None, diagnoser_kind=None, model=None, fresh=True, seed=1, ai_
         else:
             profile = shops[sid]
             memory = shop_memory(conn, sid)
-            said = shop_said(conn, sid, today)
+            said = shop_said(conn, sid, today, after=last_recovery(memory))
             ctx = build_context(case, profile, recent_tickets(eko, sid, today), memory, report["peer_product_stats"], said)
             diagnosis = diagnoser.diagnose(ctx)
             top = diagnosis["causes"][0]
@@ -187,7 +188,7 @@ def run_day(as_of=None, diagnoser_kind=None, model=None, fresh=True, seed=1, ai_
                          (today.isoformat(), sid, diagnosis["diagnoser"], top["cause"], top["confidence"],
                           store.json.dumps(diagnosis, ensure_ascii=False)))
             conn.commit()
-            actions, note = plan_actions(case, diagnosis, profile, memory, playbook, permissions, today, rates)
+            actions, note = plan_actions(case, diagnosis, profile, memory, playbook, permissions, today, rates, week_factor)
             results = []
             for a in actions:
                 r = harness.request(sid, a["action_id"], a["cause"], a["confidence"], a["why"],

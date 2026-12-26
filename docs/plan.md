@@ -6,11 +6,11 @@ Deadline: Sunday 27 December 2026.
 
 | Asked for | Where it is |
 |---|---|
-| A working prototype | `src/`, run with the steps in the README ("Run it") |
+| A working prototype | The replay page, `docs/index.html`, shows it at a glance. The code is in `src/`, run with the steps in the README ("Run it") |
 | A short demo video (3-4 minutes) | Sent with the submission email |
 | GitHub repo with documentation and setup steps | This repo. Needs only Python 3.9 or newer, nothing to install |
 | The problem, the approach and the workflow | README: "The problem", "How it works" (diagram) and "What the worker does each day" |
-| Success, and how it handles failures, missing data and exceptions | README: "The 30-day test" and "Guardrails". Safety checks: `python -m evals.check_run`. After the 30-day run (`python -m src.run_month`): a shop that recovers, `python -m src.story S180`; missing data, `python -m src.story Gurdaspur`; a shop that tries to give the worker orders, `python -m src.story S050` |
+| Success, and how it handles failures, missing data and exceptions | README: "The 30-day test" and "Guardrails". Safety checks: `python -m evals.check_run`. After the 30-day run (`python -m src.run_month`): a shop that recovers, `python -m src.story S177`; missing data, `python -m src.story Gurdaspur`; a shop that tries to give the worker orders, `python -m src.story S050` |
 | Expected business impact, with assumptions | README: "Expected business impact" |
 | What I learnt, what didn't work, what I'd improve | README: "What didn't work" and "What I'd improve next", and the learnings in `docs/build-log.md` |
 

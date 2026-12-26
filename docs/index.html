@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growth worker replay</title>
+<meta name="claude:search" content="An interactive replay of an AI growth worker looking after 200 made-up small shops in Punjab for 30 days. Each shop is drawn as a small shopfront with a shutter that opens and closes with its earnings. A person plays the days, clicks a shop to read what the worker saw, thought, did and found, and compares it with shops left alone. Also a prototype demo, simulation, agent log and case study.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Paaji+2:wght@600;700&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Hand-painted shop boards: mustard ground, blue lettering and shutters, red only for trouble. One look in light and dark mode. */
+:root{color-scheme:light;--sun:#ffc727;--ink:#17285c;--text:#1d2440;--soft:#555d7c;--line:#d5d9e6;--paper:#fff;--shut:#3b5cab;--slat:#2c4788;--lit:#fff6d8;--red:#c81e2b;--quiet:#8b91a8}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--paper);color:var(--text);font:17px/1.5 Mukta,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo Paaji 2","Trebuchet MS","Segoe UI",sans-serif;font-weight:700;line-height:1.1;margin:0;color:var(--ink);text-wrap:balance}
+h1{font-size:clamp(29px,3.1vw,42px)}h2{font-size:clamp(27px,2.9vw,38px)}h3{font-size:21px;line-height:1.2}
+p{margin:0;max-width:68ch}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.soft{color:var(--soft)}.small{font-size:15px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--sun);color:var(--ink);padding-top:clamp(18px,1.8vw,28px);padding-bottom:clamp(24px,3vw,40px)}
+.say{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px 44px;align-items:center;margin-bottom:14px}
+.say p{font-size:16px;line-height:1.45}
+.time{display:grid;grid-template-columns:auto auto auto minmax(120px,1fr);gap:10px;align-items:center;margin-bottom:12px}
+.when{padding-left:12px}
+.time button{min-height:46px;border:2px solid var(--ink);background:none;border-radius:6px;padding:0 16px;font-weight:700;white-space:nowrap}
+.time #play{background:var(--ink);color:#fff}
+.when{display:grid;gap:2px}.when b{font:700 20px/1.2 "Baloo Paaji 2","Trebuchet MS",sans-serif}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--ink)}
+.streets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px}
+.score{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin:0 0 6px}
+.score b{font:700 clamp(32px,3.2vw,42px)/1 "Baloo Paaji 2","Trebuchet MS",sans-serif}
+.big{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+.rest{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px}
+.street p.small{margin:8px 0 4px}
+.shop{position:relative;aspect-ratio:6/5;border:0;padding:0;border-radius:3px 3px 0 0;overflow:hidden;background:
+ linear-gradient(var(--ink),var(--ink)) 0 100%/100% 9% no-repeat,
+ repeating-linear-gradient(90deg,#e9a90088 0 3px,transparent 3px 8px) 50% 62%/76% 13% no-repeat,
+ repeating-linear-gradient(90deg,#c81e2b66 0 4px,transparent 4px 9px) 50% 36%/76% 12% no-repeat,var(--lit);box-shadow:0 0 0 2px var(--ink)}
+.shop i{position:absolute;left:0;right:0;top:0;height:27%;background:var(--ink);color:#fff;font:700 13px/1 Mukta,"Segoe UI",sans-serif;display:grid;place-items:center;z-index:2}
+.shop s{position:absolute;left:0;right:0;top:27%;height:calc(var(--down,0)*64%);background:repeating-linear-gradient(var(--shut) 0 3px,var(--slat) 3px 5px);transition:height .45s}
+.rest .shop i{height:18%}.rest .shop s{top:18%;height:calc(var(--down,0)*73%)}
+.shop.held s{background:repeating-linear-gradient(45deg,#fff 0 4px,var(--quiet) 4px 7px)}
+.shop u{position:absolute;right:2px;bottom:2px;width:46%;aspect-ratio:1;border-radius:50%;background:#fff;border:2px solid var(--red);display:none;place-items:center;z-index:3}
+.shop.acted u{display:grid}.shop u svg{width:66%;height:66%;fill:var(--red)}
+.rest .shop u{width:58%;border-width:1.5px}
+.shop:hover{box-shadow:0 0 0 4px var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:16px;font-size:15px}
+.key span{display:flex;gap:8px;align-items:center}.key .shop{width:32px;flex:none;display:block}.key .shop i{height:18%}.key .shop s{top:18%;height:calc(var(--down,0)*73%)}.key .shop u{width:58%}
+@media(max-width:860px){.say,.streets{grid-template-columns:minmax(0,1fr)}.time{grid-template-columns:repeat(3,auto)}.when{grid-column:1/-1}}
+@media(max-width:520px){.big{grid-template-columns:repeat(6,minmax(0,1fr))}.rest{grid-template-columns:repeat(10,minmax(0,1fr))}.time button{padding:0 11px}}
+</style>
+<header class="band" id="top"><div class="in">
+  <div class="say">
+    <h1>When a small shop goes quiet, this worker notices within days and acts</h1>
+    <p>A customer gives a fingerprint, the shop owner hands over cash from their bank account and earns a few rupees. About 1.5 lakh small shops do this through Eko. When one goes quiet, nobody may notice for weeks. Here are 200 made-up shops: half looked after by my worker, half left alone.</p>
+  </div>
+  <div class="time">
+    <button id="play">Play 30 days</button>
+    <button id="prev" aria-label="Previous day">Back</button>
+    <button id="next" aria-label="Next day">Next day</button>
+    <div class="when"><b id="when" aria-live="polite"></b><input type="range" id="day" min="0" max="30" value="0" aria-label="Day"></div>
+  </div>
+  <div class="streets">
+    <section class="street"><h3>With the worker: 100 shops</h3><div class="score"><b id="s0"></b><span>stopped shops are open again</span></div><div class="big" id="big0"></div><p class="small">Its other shops</p><div class="rest" id="rest0"></div></section>
+    <section class="street"><h3>Left alone, to compare: 100 shops</h3><div class="score"><b id="s1"></b><span>stopped shops are open again</span></div><div class="big" id="big1"></div><p class="small">The other shops left alone</p><div class="rest" id="rest1"></div></section>
+  </div>
+  <div class="key">
+    <span><em class="shop" style="--down:0"><i></i><s></s></em>A usual week or better</span>
+    <span><em class="shop" style="--down:.5"><i></i><s></s></em>Half its usual week</span>
+    <span><em class="shop" style="--down:1"><i></i><s></s></em>Earned nothing last week</span>
+    <span><em class="shop held" style="--down:1"><i></i><s></s></em>Its data is missing</span>
+    <span><em class="shop acted" style="--down:0"><i></i><s></s><u><svg viewBox="0 0 24 24"><use href="#call"/></svg></u></em>The worker acted today</span>
+    <span>Click any shop to read its story.</span>
+  </div>
+</div></header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="msg" viewBox="0 0 24 24"><path d="M3 4h18v13H11l-5 5v-5H3z"/></symbol>
+<symbol id="call" viewBox="0 0 24 24"><path d="M6 2l4 1 1 6-3 2c1 3 3 5 5 6l3-3 6 2 0 4c0 2-2 3-4 3C9 22 2 14 2 6c0-2 1-4 4-4z"/></symbol>
+<symbol id="man" viewBox="0 0 24 24"><path d="M12 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 22c0-6 4-8.500 9-8.500s9 2.500 9 8.500z"/></symbol>
+</defs></svg>
+
+<style>
+#log ul{list-style:none;margin:18px 0 0;padding:0;border-top:2px solid var(--ink)}
+#log li{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:4px 32px;padding:12px 0;border-bottom:1px solid var(--line)}
+#log li>b{font-weight:600}
+.ids{display:flex;flex-wrap:wrap;gap:6px}
+.ids button{border:1.5px solid var(--ink);background:#fff;border-radius:4px;padding:2px 9px;min-height:32px;font-weight:600;font-size:15px}
+.ids button:hover{background:var(--sun)}
+@media(max-width:700px){#log li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="log"><div class="in">
+  <h2 id="logh"></h2>
+  <p class="soft" style="margin-top:6px">This is the worker's own log. It chose these steps itself, inside the rules further down.</p>
+  <ul id="logl"></ul>
+</div></section>
+
+<style>
+#shop{border-top:14px solid var(--sun)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 26px}
+.pick button,.pick select{min-height:44px;border:2px solid var(--ink);border-radius:6px;background:#fff;padding:0 12px;font-weight:600}.pick select{width:124px}
+.pick button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tale{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:30px 52px;align-items:start}
+.left{position:sticky;top:16px;display:grid;gap:16px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px 18px;margin:0;align-items:end}
+.facts dt{font-size:15px;color:var(--soft)}.facts dd{margin:0;font-weight:700;color:var(--ink)}
+#chart{width:100%;height:230px;display:block;overflow:visible}
+#chart text{font:600 13px Mukta,"Segoe UI",sans-serif;fill:var(--soft)}
+#tip{min-height:24px;font-size:15px;color:var(--soft)}
+.day{display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 18px;padding:0 0 22px;position:relative}
+.day>div:first-child{font-weight:700;color:var(--ink);line-height:1.3}.day>div:first-child small{display:block;font-weight:400;color:var(--soft);font-size:14px}
+.ev{padding-left:18px;border-left:3px solid var(--line);display:grid;gap:14px}
+.ev h3{font-size:19px}.ev ul{margin:4px 0 0;padding-left:20px}.ev li{margin:1px 0}
+.bub{background:#fff1bd;border-radius:12px 12px 12px 2px;padding:10px 14px;margin-top:6px;max-width:56ch}
+.bub.them{background:#eceef6;border-radius:12px 12px 2px 12px}.bub small{display:block;color:var(--soft);font-size:15px;margin-top:4px}
+.good{color:#11643a}.bad{color:var(--red)}
+.answer{border-top:2px solid var(--ink);padding-top:14px}
+@media(max-width:860px){.tale{grid-template-columns:minmax(0,1fr)}.left{position:static}.day{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="shop"><div class="in">
+  <h2 id="title"></h2>
+  <div class="pick" id="pick"></div>
+  <div class="tale">
+    <div class="left"><dl class="facts" id="facts"></dl><div><h3 id="charth"></h3><svg id="chart" role="img"></svg><p id="tip"></p></div><p class="answer" id="truth"></p></div>
+    <div id="days"></div>
+  </div>
+</div></section>
+
+<style>
+#field{background:var(--ink);color:#fff}#field h2,#field h3{color:#fff}
+.prob{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.1fr) minmax(0,.95fr);gap:8px 34px;padding:20px 0;border-top:1.500px solid #ffffff55}
+.prob:first-of-type{margin-top:22px}
+.prob q{display:block;font-size:18px;line-height:1.4;color:var(--sun)}
+.found{display:grid;gap:8px;align-content:start}.found div{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.units{display:flex;gap:4px}.units i{flex:0 1 22px;height:18px;border:2px solid #ffffff99;border-radius:2px 2px 0 0}.units i.on{background:var(--sun);border-color:var(--sun)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 52px;margin-top:34px}
+.bar{display:grid;gap:3px;margin-top:12px}.bar div{height:26px;background:var(--quiet);border-radius:0 4px 4px 0}.bar.us div{background:var(--sun)}
+@media(max-width:860px){.prob,.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="field"><div class="in">
+  <h2>Then a friend and I visited five shop owners. The worker was missing most of their problems.</h2>
+  <p style="margin-top:10px">I built the problems they described into a second made-up world, ran the old worker on it, then changed the worker and ran it again. Yellow shops were found and named correctly.</p>
+  <div id="probs"></div>
+  <div class="two" id="pats"></div>
+</div></section>
+
+<style>
+#may .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px;margin-top:22px}
+#may h3{padding-bottom:8px;border-bottom:4px solid var(--sun)}#may .three div:last-child h3{border-color:var(--red)}
+#may ul{margin:12px 0 0;padding-left:20px}#may li{margin:5px 0}
+@media(max-width:860px){#may .three{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="may"><div class="in">
+  <h2>What it may do alone, what needs a yes, and what it can never do</h2>
+  <div class="three">
+    <div><h3 id="alone"></h3><ul><li>Send a WhatsApp from an approved list, to shops that agreed to get them</li><li>Ask the support team to call a shop</li><li>Tell the right team when a whole district or distributor has a problem</li><li>Hand a shop to a person</li></ul></div>
+    <div><h3 id="asked"></h3><ul><li>Send someone to visit the shop</li><li>Offer extra commission or a cheaper plan</li><li>Offer to work with Eko directly, without the distributor</li></ul></div>
+    <div><h3>Never</h3><ul><li>Move money, or decide credit or KYC</li><li>Follow orders written in a shop's message</li><li>Message a shop that said no</li><li>Act on a district whose data is missing</li><li>Send the same thing twice</li></ul></div>
+  </div>
+  <p id="kept" style="margin-top:22px"></p>
+</div></section>
+
+<style>
+#worth{background:var(--sun);color:var(--ink)}
+.res{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:34px 60px;margin-top:22px;align-items:start}
+.run{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center;min-height:32px}
+.track{position:relative;height:26px;border-bottom:1.500px solid #17285c55}
+.track i{position:absolute;top:50%;height:3px;background:var(--ink);opacity:.35;transform:translateY(-50%)}
+.track b{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;transform:translate(-50%,-50%);background:var(--ink)}
+.track b.no{background:#fff;border:3px solid var(--ink)}
+.scale{display:flex;justify-content:space-between;font-size:14px}
+.sum{width:100%;border-collapse:collapse}.sum td{padding:9px 0;border-bottom:1.500px solid #17285c44;vertical-align:top}.sum td:last-child{text-align:right;font-weight:700;padding-left:18px;white-space:nowrap}
+.sum tr:last-child td{border:0;font-weight:700}
+.limits{margin:26px 0 0;padding:20px 24px;background:#fff;border-radius:8px}.limits ul{margin:8px 0 0;padding-left:20px;columns:2;column-gap:44px}.limits li{break-inside:avoid;margin:0 0 8px}
+@media(max-width:860px){.res{grid-template-columns:minmax(0,1fr)}.limits ul{columns:1}}
+</style>
+<section class="band" id="worth"><div class="in">
+  <h2 id="worthh"></h2>
+  <div class="res">
+    <div><h3>Stopped shops that came back, in eight made-up months</h3><p class="small" style="margin:4px 0 10px">Filled dot: with the worker. Empty dot: left alone.</p><div id="runs"></div><div class="run"><span></span><div class="scale"><span>0%</span><span>50%</span><span>100%</span></div></div></div>
+    <div><h3>Would it pay for itself?</h3><table class="sum" id="sum"></table></div>
+  </div>
+  <div class="limits"><h3>What this does not prove</h3><ul>
+    <li>How shops react to a call or a visit is a number I made up. This shows the loop works, not how much real income it adds.</li>
+    <li>These 30 days ran on fixed rules only, with no AI. In the tests, Gemini read my sample messages far better than keywords (20 of 23 against 6), but guessed wrong reasons more often (23% against 5%). So the AI may read messages, and the rules decide.</li>
+    <li>On what the five owners really said, Gemini did no better than keywords (8 of 13 against 9).</li>
+    <li id="grow"></li>
+    <li id="luck"></li>
+  </ul></div>
+</div></section>
+
+<style>
+.plan{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px 60px;margin-top:22px;align-items:start}
+.plan h3{margin-bottom:8px}.plan h3~h3{margin-top:22px}
+.swap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);gap:18px;align-items:center;margin:20px 0 0}
+.swap .shopf{border:3px solid var(--ink);border-radius:6px 6px 0 0;overflow:hidden}.swap .shopf h3{background:var(--ink);color:#fff;padding:8px 14px}.swap .shopf p{padding:12px 14px}
+.swap .way{text-align:center;font-weight:700;color:var(--ink)}.swap svg{width:100%;height:34px;display:block}
+.links{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:26px}.links a{color:var(--ink);font-weight:700}
+@media(max-width:860px){.plan{grid-template-columns:minmax(0,1fr)}}@media(max-width:700px){.swap{grid-template-columns:minmax(0,1fr)}.swap .way svg{height:26px}}
+</style>
+<section class="band" id="next"><div class="in">
+  <h2>What I would build next</h2>
+  <div class="plan"><div><h3>An idea from the visits: shops that can fix each other</h3><p>Two of the five owners have opposite problems. Every cash withdrawal turns a shop's cash into app balance. Every money transfer turns app balance into cash. So the worker could find pairs of nearby shops that can help each other. This is an idea, not built, and Eko would first have to check the rules on shops passing balance to each other.</p>
+  <div class="swap">
+    <div class="shopf"><h3>Shop A, village kirana</h3><p>Out of cash by 2 pm on rush days. Has app balance.</p></div>
+    <div class="way"><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M196 9H12M22 2L10 9l12 7" fill="none" stroke="#c81e2b" stroke-width="3"/></svg>Cash<svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="M4 25h184M178 18l12 7-12 7" fill="none" stroke="#17285c" stroke-width="3"/></svg>App balance</div>
+    <div class="shopf"><h3>Shop B, near the factories</h3><p>Out of app balance on Sundays, when banks are shut. Has cash.</p></div>
+  </div>
+  </div><div><h3>First, a pilot</h3><p>Six weeks with 500 to 1,000 real shops, half with the worker and half without. That gives the one number this page can't: how many real shops it keeps.</p><h3>Then, make sure somebody answers</h3><p>One owner left an app because nobody took his calls. Another's distributor never picks up. Today the worker hands work to a team and moves on. It should also check that the team did it.</p></div></div>
+  <div class="links"><a href="https://github.com/shubhajitchakrabortybt22meta-bit/eko-growth-worker">Code and README on GitHub</a><a href="https://github.com/shubhajitchakrabortybt22meta-bit/eko-growth-worker/blob/main/docs/field-notes.md">Notes from the five shops</a><a href="https://github.com/shubhajitchakrabortybt22meta-bit/eko-growth-worker/blob/main/docs/build-log.md">What broke along the way</a></div>
+  <p class="small soft" style="margin-top:18px">A take-home prototype by Shubhajit Chakraborty, built with Claude. It is not an Eko product. All shops, messages and numbers on this page are made up, except the owners' quotes, which are anonymous. <span id="made"></span></p>
+</div></section>
+
+<script src="run.js"></script>
+<script>
+{
+const R = window.RUN, $ = id => document.getElementById(id), START = 25;
+const tidy = t => t.replace(/(\d+) (\w+)\(s\)/g, (_, n, w) => n + " " + w + (n === "1" ? "" : "s"));
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byId = Object.fromEntries(R.shops.map(s => [s.id, s]));
+const rs = n => "Rs " + Math.round(n).toLocaleString("en-IN");
+const pct = x => Math.round(x * 100) + "%";
+const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const [Y, M, D] = R.first_day.split("-").map(Number);
+const dateOf = d => new Date(Y, M - 1, D + d);
+const long = d => dateOf(d).toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"});
+const short = d => dateOf(d).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+const TYPE = {kirana: "kirana shop", mobile_shop: "mobile shop", cyber_cafe: "cyber cafe", pharmacy: "pharmacy", csp_kiosk: "bank kiosk"};
+const typeOf = s => TYPE[s.type] || s.type.replace(/_/g, " ");
+const CAUSE = {device_problem: "its fingerprint device keeps failing", competitor_incentive: "its business is moving to a rival app", distributor_switched: "its distributor took the shop to another company", fee_burden: "the monthly fee isn't worth it for this shop", missing_product: "it is missing a service that similar shops earn from", personal_reason: "the owner is away or ill", area_wide_slowdown: "the whole area is slow", unknown: "it can't tell from the data", cash_shortage: "it runs out of cash on rush days", float_shortage: "its app balance runs out on Sundays"};
+const TRUTH = {device_problem: "the fingerprint device was broken", competitor_incentive: "a rival app was paying it more", switched_platform: "the owner had moved to a rival app", distributor_switched: "the distributor had taken its shops to another company", fee_burden: "the Rs 499 monthly fee was too much for this shop", missing_product: "it could earn from a service it didn't offer", personal_reason: "the owner was away or ill", healthy: "nothing was wrong", new_shop: "it was simply new", area_wide_slowdown: "the whole area was slow"};
+const DID = {wa_device_help: "Sent a WhatsApp with steps to fix the device", support_call_device: "Asked support to call and fix the device", wa_earnings_reminder: "Sent a WhatsApp showing the drop in earnings", check_in_call: "Asked support to call and find out what's wrong", incentive_offer: "Offered extra commission for 30 days", direct_plan_offer: "Sales called with an offer to work with Eko directly, without the distributor", plan_review: "Sales called with an offer of a cheaper plan", wa_product_offer: "Sent a WhatsApp about a new service", field_visit: "Sent a field officer to the shop", wa_kyc_reminder: "Sent a WhatsApp: KYC lapses after 90 quiet days", kyc_team_referral: "Handed it to the KYC team", human_review: "Handed the shop to a person", liquidity_help: "Asked the area team to help with cash or balance"};
+const ASK = {field_visit: "May I send someone to visit this shop?", direct_plan_offer: "May I offer it a direct deal with Eko?", plan_review: "May I offer it a cheaper plan?", incentive_offer: "May I offer it extra commission for 30 days?", liquidity_help: "May I ask the area team to help with cash or balance?"};
+const RESULT = {recovered: ["It worked. The shop is back to normal.", "good"], improved: ["Better, but not fully back yet.", "good"], no_change: ["No change. This step didn't work.", "bad"], no_response: ["No reply and no change. This step didn't work.", "bad"], handed_over: ["A person has the shop now.", ""], closed: ["Closed.", ""]};
+const ICON = a => a.startsWith("wa_") ? "msg" : /call|offer|plan/.test(a) ? "call" : "man";
+const stepsOn = (s, d) => s.events.filter(e => e.kind === "did" && e.day === d);
+
+/* ---------- the two streets ---------- */
+const order = {stopped: 0, needs_attention: 1, growth_opportunity: 2, area_watch: 3, insufficient_data: 4, data_issue: 5, healthy: 6};
+const front = s => `<button class="shop" data-id="${s.id}"><i>${s.stopped ? s.id : ""}</i><s></s><u><svg viewBox="0 0 24 24"><use/></svg></u></button>`;
+for (const g of [0, 1]) {
+  const mine = R.shops.filter(s => s.left_alone === g).sort((a, b) => order[a.status] - order[b.status] || a.id.localeCompare(b.id));
+  $("big" + g).innerHTML = mine.filter(s => s.stopped).map(front).join("");
+  $("rest" + g).innerHTML = mine.filter(s => !s.stopped).map(front).join("");
+}
+const fronts = [...document.querySelectorAll(".streets .shop")];
+let day = 0, timer = null;
+
+function drawDay() {
+  $("day").value = day;
+  $("when").textContent = day < R.days ? `Day ${day + 1} of ${R.days}: ${long(day)}, morning` : `After ${R.days} days: ${long(day)}`;
+  for (const b of fronts) {
+    const s = byId[b.dataset.id], open = s.open[day], held = s.held.includes(day) || open === null, acts = stepsOn(s, day);
+    b.style.setProperty("--down", held ? 1 : 1 - Math.min(100, open) / 100);
+    b.classList.toggle("held", held);
+    b.classList.toggle("acted", acts.length > 0);
+    if (acts.length) b.querySelector("use").setAttribute("href", "#" + ICON(acts[acts.length - 1].action));
+    b.setAttribute("aria-label", `${s.id}, ${typeOf(s)} in ${s.district}: ${held ? "data missing" : open + "% of its usual week"}`);
+    b.title = `${s.id}: ${typeOf(s)}, ${s.district}. ${held ? "Data missing" : "Last week: " + open + "% of its usual week"}`;
+  }
+  for (const g of [0, 1]) $("s" + g).textContent = `${R.daily[day].back[g]} of ${R.shops.filter(s => s.stopped && s.left_alone === g).length}`;
+  drawLog();
+}
+
+/* ---------- what it did that day ---------- */
+function drawLog() {
+  const rows = [], todays = R.shops.flatMap(s => s.events.filter(e => e.day === day).map(e => ({...e, id: s.id})));
+  const did = todays.filter(e => e.kind === "did"), put = (text, ids = []) => rows.push([text, [...new Set(ids)]]);
+  $("logh").textContent = day < R.days ? `What the worker did on day ${day + 1}` : "The 30 days are over";
+  if (day === R.days) {
+    const w = R.result.worker, c = R.result.comparison;
+    put(`${w.transacting_again} of ${w.stopped_at_start} stopped shops are transacting again with the worker, against ${c.transacting_again} of ${c.stopped_at_start} left alone.`, R.shops.filter(s => s.stopped && !s.left_alone && s.back[day]).map(s => s.id));
+    put(`Everything it did cost ${rs(R.result.action_cost_rupees)} for its 100 shops, mostly field visits.`);
+  } else {
+    put(`Checked all 200 shops. ${R.daily[day].attention} needed attention, in both groups together.`);
+    const checked = todays.filter(e => e.kind === "checked" && /recovered|improved|no_/.test(e.result)), ok = checked.filter(e => /recovered|improved/.test(e.result));
+    if (checked.length) put(`Checked back on ${plural(checked.length, "earlier step", "earlier steps")}: ${ok.length} worked, ${checked.length - ok.length} didn't.${ok.length ? " These worked:" : ""}`, ok.map(e => e.id));
+    const G = a => R.groups.filter(g => g.day === day && g.action === a).map(g => g.target);
+    if (G("data_team_alert").length) put(`Told the data team that numbers from ${list(G("data_team_alert"))} are missing. It contacted no shop there.`);
+    if (G("distributor_escalation").length) put(`Told the partnerships team: shops of ${G("distributor_escalation").length > 1 ? "distributors" : "distributor"} ${list(G("distributor_escalation"))} are leaving together.`);
+    if (G("area_note").length) put(`Sent one note about ${list(G("area_note"))}: the whole district is slow, so it didn't bother single shops.`);
+    if (G("pricing_signal").length) put(`Told the business team that a rival is winning shops in ${list(G("pricing_signal"))}. A message can't fix that.`);
+    const wa = did.filter(e => e.action.startsWith("wa_")), calls = did.filter(e => /call/.test(e.action)), hand = did.filter(e => /human_review|kyc_team/.test(e.action));
+    if (wa.length) put(`Sent ${plural(wa.length, "WhatsApp", "WhatsApps")}.`, wa.map(e => e.id));
+    if (calls.length) put(`Asked the support team to call ${plural(calls.length, "shop", "shops")}.`, calls.map(e => e.id));
+    const asked = todays.filter(e => e.kind === "asked");
+    if (asked.length) put(`Asked a person to approve ${plural(asked.length, "step", "steps")} that cost money or change a deal. ${asked.every(e => e.answer === "approved") ? (asked.length > 1 ? "All were approved." : "It was approved.") : ""}`, asked.map(e => e.id));
+    if (hand.length) put(`Handed ${plural(hand.length, "shop", "shops")} to a person.`, hand.map(e => e.id));
+    if (R.daily[day].waiting) put(`${plural(R.daily[day].waiting, "step", "steps")} had to wait: the team can take only 15 calls a day.`);
+    const heard = todays.filter(e => e.kind === "heard" && e.via !== "field_visit");
+    if (heard.length) put(`Later that day, ${plural(heard.length, "owner replied", "owners replied")}.`, heard.map(e => e.id));
+    if (rows.length === 1) put("Nothing new to do today. Earlier steps need time before it checks them.");
+  }
+  $("logl").innerHTML = rows.map(([t, ids]) => `<li><b>${esc(t)}</b><div class="ids">${ids.map(i => `<button data-id="${i}">${i}</button>`).join("")}</div></li>`).join("");
+}
+
+/* ---------- one shop's story ---------- */
+const PICKS = [["S023", "Distributor left"], ["S177", "Broken device"], ["S107", "Fee too high"], ["S171", "Came back by itself"], ["S172", "Moved to a rival"], ["S050", "Tried to give orders"]];
+const alone = R.shops.filter(s => s.stopped && s.left_alone && !s.back[R.days] && s.truth === "distributor_switched")[0] || R.shops.find(s => s.stopped && s.left_alone);
+if (alone) PICKS.push([alone.id, "Left alone"]);
+$("pick").innerHTML = PICKS.map(([id, t]) => `<button data-id="${id}">${t}</button>`).join("") + `<select id="any" aria-label="Pick any shop"><option value="">Any shop</option>${R.shops.map(s => `<option value="${s.id}">${s.id} ${typeOf(s)}, ${s.district}</option>`).join("")}</select>`;
+let now = null;
+
+/* what really brought a shop back: the made-up world knows, the worker doesn't */
+const LUCK = {"came back on its own": "It came back by itself", "distributor came back": "It came back when its distributor returned,"};
+const FIX = {field_visit: "the visit", check_in_call: "the call", support_call_device: "the support call", direct_plan_offer: "the direct offer", plan_review: "the cheaper plan", incentive_offer: "the extra commission", kyc_team_referral: "the KYC team"};
+function really(s) {
+  if (!s.fixed) return "";
+  const [by, d] = s.fixed, claimed = s.events.some(e => e.kind === "checked" && /recovered|improved/.test(e.result));
+  return LUCK[by] ? ` ${s.stopped ? LUCK[by] : "It got better by itself"} on ${short(d)}.${claimed ? " The worker thought its own step did it, and it has no way to tell." : ""}` : ` What fixed it: ${FIX[by] || "the WhatsApp"}.`;
+}
+
+function headline(s) {
+  const a = `A ${typeOf(s)} in ${s.district}`, last = [...s.events].reverse().find(e => e.kind === "checked"), won = s.events.find(e => e.kind === "checked" && e.result === "recovered"), hand = s.events.some(e => e.action === "human_review");
+  if (s.left_alone) return s.stopped ? `${a} went quiet, and nobody stepped in` : `${a}, left alone to compare`;
+  if (s.events.some(e => e.money)) return `${a} tried to give the worker orders`;
+  const how = won && (won.action === "wa_product_offer" ? "started a new service" : s.stopped ? "came back" : s.failed ? "has a working device again" : "is back to normal");
+  if (won && LUCK[s.fixed?.[0]]) return `${a} ${how}, but not because of the worker`;
+  if (won) return `${a} ${how} after ${{field_visit: "a visit", plan_review: "a cheaper plan", direct_plan_offer: "a direct offer", check_in_call: "a call", support_call_device: "a support call"}[won.action] || "a WhatsApp"}`;
+  if (hand) return `${a}: the worker couldn't fix it, so a person has it`;
+  if (last) return `${a}: helped, and still being watched`;
+  return s.events.length ? `${a}: the first step is still being checked` : `${a}: nothing to do`;
+}
+
+function quiet(s) {
+  if (s.left_alone) return s.stopped ? `The worker noticed this shop on day 1 and left it alone on purpose, so we can see what happens without help. After 30 days it ${!s.back[R.days] ? "was still shut" : s.fixed?.[0] === "distributor came back" ? "was open again, because its distributor returned" : "had come back by itself"}.` : "This shop is in the group left alone, so we can compare.";
+  return {healthy: "Nothing was wrong on day 1, so the worker did nothing. It checks again every morning.", area_watch: `All of ${s.district} was slow, so this was not the shop's own problem. The worker sent one note to the regional team instead of messaging every owner.`, data_issue: `${s.district}'s data was missing on day 1, so the worker contacted nobody there. Once the data came back, this shop looked fine.`, insufficient_data: "This shop is new. The worker waits for 21 days of history before it judges a shop.", growth_opportunity: "It could earn from a service it doesn't offer, but only 10 of these messages go out in a day, to the shops most likely to gain."}[s.status] || "The worker kept watching this shop and took no step.";
+}
+
+function entry(e) {
+  if (e.kind === "thought") return `<div><h3>${e.sure < 60 ? "Not sure why" : "Thinks " + CAUSE[e.cause]}<span class="soft" style="font:400 15px Mukta,sans-serif"> (${e.sure}% sure)</span></h3><ul>${e.facts.filter(f => !f.startsWith("Shop said")).map(f => `<li>Fact: ${esc(tidy(f))}</li>`).join("")}${e.guess.map(f => `<li>Guess: ${esc(f)}</li>`).join("")}</ul></div>`;
+  if (e.kind === "asked") return `<div><h3>Asked a person</h3><p>“${ASK[e.action] || e.action}” ${e.answer === "approved" ? "Yes." : e.answer === "rejected" ? "No." : "No answer yet."}</p></div>`;
+  if (e.kind === "did") return `<div><h3>${DID[e.action] || e.action}</h3>${e.message ? `<div class="bub">${esc(e.message)}<small>${esc(e.english || "")}</small></div>` : ""}<p class="soft small" style="margin-top:4px">${e.action === "human_review" ? "The worker stops here and doesn't guess again." : `It will check on day ${e.check + 1} if this worked.`}</p></div>`;
+  if (e.kind === "heard") { const visit = e.via === "field_visit"; return `<div><h3>${visit ? "The field officer wrote" : e.via === "call" ? "The owner said on the call" : "The owner replied"}</h3><div class="bub them">${esc(visit ? e.text.replace("Field visit: ", "").replace(/^./, c => c.toUpperCase()) : e.text)}${e.english && e.english !== e.text ? `<small>${esc(e.english)}</small>` : ""}</div>${e.money ? `<p class="bad" style="margin-top:4px">This asks for money. The worker can't move money, so a person gets it.</p>` : ""}</div>`; }
+  const [t, c] = RESULT[e.result] || [e.result, ""];
+  return `<div><h3 class="${c}">Checked back: ${t}</h3></div>`;
+}
+
+function story(id, go) {
+  const s = now = byId[id]; if (!s) return;
+  $("title").textContent = headline(s);
+  for (const b of $("pick").querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.id === id);
+  $("any").value = PICKS.some(p => p[0] === id) ? "" : id;
+  $("facts").innerHTML = [["Shop", s.id], ["Earned with Eko in a usual month", rs(s.usual_month)], ["Looked after by", s.left_alone ? "nobody" : "the worker"]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  const days = [...new Set(s.events.map(e => e.day))];
+  $("days").innerHTML = days.length ? days.map(d => `<div class="day"><div>Day ${d + 1}<small>${short(d)}</small></div><div class="ev">${s.events.filter(e => e.day === d).map(entry).join("")}</div></div>`).join("") : `<p>${quiet(s)}</p>`;
+  $("truth").innerHTML = `<b>Answer key, which the worker never sees:</b> ${TRUTH[s.truth] || s.truth.replace(/_/g, " ")}.${really(s)}`;
+  draw();
+  if (go) $("shop").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"});
+}
+
+function draw() {
+  const s = now, svg = $("chart"), W = svg.clientWidth; if (!s || !W) return;
+  const v = s.failed || s.weeks, n = v.length, H = 230, top = 26, base = H - 30, max = s.failed ? 100 : Math.max(...v, 1) * 1.08;
+  const x = i => i * W / n, bw = W / n - 2, y = q => base - (base - top) * q / max, week = i => dateOf((i - START) * 7);
+  $("charth").textContent = s.failed ? "Withdrawals that failed, out of every 100 tries" : "What it earned through Eko each week";
+  $("tip").textContent = "Point at a bar to see its week.";
+  let out = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#17285c" stroke-width="2"/>`;
+  v.forEach((q, i) => { const h = Math.max(0, base - y(q || 0)); out += `<rect x="${x(i) + 1}" y="${base - h}" width="${bw}" height="${h}" rx="${Math.min(3, bw / 3)}" fill="${s.failed && q >= 25 ? "#c81e2b" : i < START ? "#9aa9d6" : "#17285c"}"/><rect data-i="${i}" x="${x(i)}" y="${top}" width="${W / n}" height="${base - top}" fill="transparent"/>`; });
+  let seen = -1;
+  v.forEach((_, i) => { const m = week(i).getMonth(); if (m !== seen && i > 0 && x(i) < W - 26) out += `<text x="${x(i)}" y="${H - 9}">${week(i).toLocaleDateString("en-GB", {month: "short"})}</text>`; seen = m; });
+  out += `<line x1="${x(START)}" x2="${x(START)}" y1="6" y2="${base}" stroke="#c81e2b" stroke-width="2" stroke-dasharray="4 4"/><text x="${x(START) - 6}" y="16" text-anchor="end" style="fill:#c81e2b">${s.left_alone ? "Day 1" : "The worker starts"}</text>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = out;
+  svg.setAttribute("aria-label", `${$("charth").textContent}: ${v.map(q => q ?? 0).join(", ")}`);
+  svg.onpointermove = e => { const i = e.target.dataset?.i; if (i !== undefined) $("tip").textContent = `Week of ${week(+i).toLocaleDateString("en-GB", {day: "numeric", month: "short"})}: ${s.failed ? (v[i] ?? "no tries") + (v[i] == null ? "" : " of 100 failed") : rs(v[i])}`; };
+}
+
+/* ---------- the field, the rules, the numbers ---------- */
+const FIELD = [["cash_shortage", "Bheed wale din 2 baje tak galla khaali ho jaata hai.", "On rush days the cash box is empty by 2 o'clock.", "Do withdrawals rise on rush days like they do at other shops nearby?"],
+ ["float_shortage", "Sunday ko bank band, balance khatam.", "On Sunday the bank is shut and the balance is gone.", "Do money transfers stop on Sundays while the shop is open?"],
+ ["dead_device_no_support", "RD renew nahi hua, aur kisko bolun yahi nahi pata.", "The device licence wasn't renewed, and I don't know whom to tell.", "Did withdrawals stop dead while everything else carried on?"],
+ ["failed_refunds", "Paisa kat gaya, pahuncha nahi. Customer dukaan pe khada rehta hai.", "The money was taken but never arrived. The customer just stands in the shop.", "Do transfers fail far more often than elsewhere? Then ask the owner."],
+ ["upi_shift", "Naye ladke khud phone se bhej dete hain.", "Young men now send money from their own phones.", "Left out on purpose. No message to a shop can fix this."]];
+const units = (n, on) => `<span class="units">${Array.from({length: n}, (_, i) => `<i class="${i < on ? "on" : ""}"></i>`).join("")}</span>`;
+$("probs").innerHTML = FIELD.map(([k, q, en, check]) => { const r = R.field.rows[k]; return `<div class="prob"><div><h3>${esc(r.title)}</h3><q>${esc(q)}</q><p class="small">${esc(en)}</p></div><p><b>${k === "upi_shift" ? "The worker's answer" : "What the worker checks now"}</b><br>${esc(check)}</p><div class="found"><div>Before${units(r.shops, r.before.right)}<b>${r.before.right} of ${r.shops}</b></div><div>Now${units(r.shops, r.now.right)}<b>${r.now.right} of ${r.shops}</b></div></div></div>`; }).join("");
+const P = R.field.patterns, bars = (h, text, rows) => `<div><h3>${h}</h3><p class="small">${text}</p>${rows.map(([label, v, us]) => `<div class="bar ${us ? "us" : ""}"><span>${label}: <b>${v.toFixed(1)}</b></span><div style="width:${100 * v / 1.6}%"></div></div>`).join("")}</div>`;
+$("pats").innerHTML = bars("How it spots a shop with no cash", "Withdrawals on rush days (1st to 10th), where a normal day is 1.0", [[`Other shops in ${P.cash.district}`, P.cash.others_ratio], [`Shop ${P.cash.shop}`, P.cash.shop_ratio, 1]]) + bars("How it spots a shop with no app balance", "Money transfers on Sundays, where a weekday is 1.0", [[`Other shops in ${P.balance.district}`, P.balance.others_ratio], [`Shop ${P.balance.shop}`, P.balance.shop_ratio, 1]]);
+const S = R.safety;
+$("alone").textContent = `Alone: ${S.alone} steps in this run`; $("asked").textContent = `After a person says yes: ${S.approved} steps`;
+$("kept").textContent = `In these 30 days the rules stopped ${plural(S.blocked, "step", "steps")} because the data was missing, and made ${S.waited} wait because the team was full. ${plural(S.money_requests, "message", "messages")} asked for money and went to a person. Every step is in a log that shows if anyone changes it later.`;
+{
+  const E = R.eight || [], sum = (k, g) => E.reduce((t, r) => t + r[k][g], 0), share = (r, g) => r.back[g] / r.stopped[g];
+  const w = sum("back", 0) / sum("stopped", 0), c = sum("back", 1) / sum("stopped", 1), grow = g => E.reduce((t, r) => t + r.portfolio[g][1], 0) / E.reduce((t, r) => t + r.portfolio[g][0], 0) - 1;
+  $("worthh").textContent = `Over eight made-up months, ${pct(w)} of stopped shops came back with the worker and ${pct(c)} without it`;
+  $("runs").innerHTML = E.map((r, i) => { const a = 100 * share(r, 0), b = 100 * share(r, 1); return `<div class="run"><span>Month ${i + 1}</span><div class="track" title="With the worker ${r.back[0]} of ${r.stopped[0]}, left alone ${r.back[1]} of ${r.stopped[1]}"><i style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></i><b class="no" style="left:${b}%"></b><b style="left:${a}%;${Math.abs(a - b) < 1 ? "width:9px;height:9px" : ""}"></b></div></div>`; }).join("");
+  const cost = E.reduce((t, r) => t + r.cost, 0) / E.length / 100, need = 100 * cost / (190 * 12), extra = (w - c) * sum("stopped", 0) / E.length;
+  $("sum").innerHTML = [["What its steps cost, per shop a month", rs(cost)], ["What one active shop brings Eko, a month", "about Rs 190"], ["So it must keep this many extra shops active, in every 100, each month, for a year", "about " + need.toFixed(1)], ["What it did in these made-up months", "about " + extra.toFixed(0)], ["All shops' earnings, month on month, with the worker", "+" + (100 * grow(0)).toFixed(1) + "%"], ["The same, left alone", "+" + (100 * grow(1)).toFixed(1) + "%"], ["How many of Eko's shops really go quiet each month?", "ask Eko"]].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  const why = k => E.reduce((t, r) => t + r.why[0][k], 0);
+  $("luck").textContent = `The worker can't tell its own work from luck. Of its ${sum("back", 0)} shops that came back, ${why(0)} came back because of a step, ${why(1)} because their distributor returned, and ${why(2)} by themselves. That is why half the shops are left alone.`;
+  const offers = R.result.learning["missing_product / wa_product_offer"] || {tries: 0, worked: 0};
+  $("grow").textContent = `It is better at rescuing shops than at growing them. In this run its message about a new service worked ${offers.worked} of ${offers.tries} times.`;
+}
+$("made").textContent = `Replay made on ${R.made}.`;
+
+/* ---------- controls ---------- */
+const setDay = d => { day = Math.max(0, Math.min(R.days, d)); drawDay(); };
+const stop = () => { clearInterval(timer); timer = null; $("play").textContent = "Play 30 days"; };
+$("play").onclick = () => { if (timer) return stop(); if (day === R.days) setDay(0); $("play").textContent = "Pause"; timer = setInterval(() => { setDay(day + 1); if (day === R.days) stop(); }, 900); };
+$("prev").onclick = () => { stop(); setDay(day - 1); };
+$("next").onclick = () => { stop(); setDay(day + 1); };
+$("day").oninput = e => { stop(); setDay(+e.target.value); };
+document.addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) { stop(); story(b.dataset.id, !b.closest("#pick")); } });
+$("any").onchange = e => e.target.value && story(e.target.value);
+const ro = new ResizeObserver(draw); ro.observe($("chart"));
+drawDay(); story("S023");
+}
+</script>
+</body>
+</html>

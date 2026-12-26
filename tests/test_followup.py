@@ -15,6 +15,7 @@ from src.common import CONFIG_DIR, load_json
 from src.followup import judge
 from src.harness import Harness
 from src.planner import order_by_learning, plan_actions
+from src.memory import last_recovery
 from src.replies import ReplyReader, rules_reading
 
 TODAY = date(2027, 1, 5)
@@ -39,6 +40,22 @@ def diagnosis(cause="device_problem", conf=0.85, **extra):
 
 
 PROFILE = {"whatsapp_status": "consented"}
+
+
+class MemoryTests(unittest.TestCase):
+    def test_messages_from_before_a_recovery_are_history(self):
+        past = [{"outcome": "recovered", "outcome_on": "2027-01-02"}, {"outcome": "no_change", "outcome_on": "2027-01-04"}]
+        self.assertEqual(last_recovery({"past_actions": past}), "2027-01-02")
+        self.assertIsNone(last_recovery({"past_actions": past[1:]}))
+        from src.memory import shop_said
+        with tempfile.TemporaryDirectory() as d:
+            conn = store.connect(Path(d) / "w.db")
+            for day, text in (("2026-12-22", "distributor ne naya app diya"), ("2027-01-03", "machine kharab hai")):
+                conn.execute("INSERT INTO reply_readings (date, shop_id, channel, text, reader, cause, wants_help, asks_money, confidence) "
+                             "VALUES (?, 'S1', 'call', ?, 'rules', 'x', 0, 0, 0.8)", (day, text))
+            self.assertEqual(len(shop_said(conn, "S1", TODAY)), 2)
+            self.assertEqual([m["date"] for m in shop_said(conn, "S1", TODAY, after="2027-01-02")], ["2027-01-03"])
+            conn.close()
 
 
 class JudgeTests(unittest.TestCase):
@@ -95,6 +112,28 @@ class PlannerTests(unittest.TestCase):
         actions, note = self.plan(diagnosis(), memory(waiting=[{"action_id": "field_visit", "status": "pending"}]))
         self.assertEqual(actions, [])
         self.assertIn("Waiting", note)
+
+    def test_shop_that_already_complained_gets_a_call_not_a_guide(self):
+        quiet = self.plan(diagnosis(), memory())[0]
+        self.assertEqual([a["action_id"] for a in quiet], ["wa_device_help"])
+        loud = self.plan(diagnosis(), memory(), case(["high_failure"], tickets_30d={"DEVICE_ERROR": 6}))[0]
+        self.assertEqual([a["action_id"] for a in loud], ["support_call_device"])
+
+    def test_recovered_shop_is_left_alone(self):
+        # Build log F19: the 30-day total stays low for weeks after a gap, so a shop that was
+        # back to normal kept getting calls and offers.
+        fixed = {"run_date": "2026-12-22", "action_id": "field_visit", "outcome": "recovered",
+                 "outcome_on": "2027-01-03", "follow_up_on": "2027-01-03"}
+        actions, note = self.plan(diagnosis("competitor_incentive", 0.7), memory(fixed), case(["declining_month"]))
+        self.assertEqual(actions, [])
+        self.assertIn("Back to normal", note)
+
+    def test_recovered_shop_with_a_weak_week_or_a_new_problem_still_gets_help(self):
+        fixed = {"run_date": "2026-12-22", "action_id": "field_visit", "outcome": "recovered",
+                 "outcome_on": "2027-01-03", "follow_up_on": "2027-01-03"}
+        weak = case(["declining_month"], earn_last7_paise=5000)
+        self.assertTrue(self.plan(diagnosis("competitor_incentive", 0.7), memory(fixed), weak)[0])
+        self.assertTrue(self.plan(diagnosis(), memory(fixed), case(["high_failure"]))[0])
 
     def test_unsure_means_ask_the_shop(self):
         actions, _ = self.plan(diagnosis("unknown", 0.5), memory(), case(["dormant"]))

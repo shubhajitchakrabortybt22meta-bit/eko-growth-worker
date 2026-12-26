@@ -1,10 +1,10 @@
 """The story of one shop (or district, or distributor): what the worker saw,
 thought, did and found, day by day. Reads only the worker's own records.
 
-    python -m src.story S180
+    python -m src.story S177
     python -m src.story S050
     python -m src.story Gurdaspur        # group actions work too (district or distributor)
-    python -m src.story S180 --truth     # also show the hidden reason, for checking only
+    python -m src.story S177 --truth     # also show the hidden reason and what really fixed it, for checking only
 
 Run it after `python -m src.worker` (one day) or `python -m src.run_month` (30 days).
 """
@@ -16,7 +16,7 @@ import textwrap
 from .common import DB_PATH, HIDDEN_WORLD_PATH, load_json
 from .store import WORKER_DB, verify_audit_chain
 
-ORDER = {"CHECKED": 0, "HEARD": 1, "THOUGHT": 2, "ASKED": 3, "DID": 4}
+ORDER = {"CHECKED": 0, "THOUGHT": 1, "ASKED": 2, "DID": 3, "HEARD": 4}  # replies come in after the morning run
 WIDTH = 92
 
 
@@ -114,8 +114,8 @@ def header(target):
 
 def main():
     ap = argparse.ArgumentParser(description="One shop's story, from the worker's own records.")
-    ap.add_argument("target", help="a shop id like S180, a district like Gurdaspur, or a distributor like D07")
-    ap.add_argument("--truth", action="store_true", help="also show the hidden reason (for checking only)")
+    ap.add_argument("target", help="a shop id like S177, a district like Gurdaspur, or a distributor like D07")
+    ap.add_argument("--truth", action="store_true", help="also show the hidden reason and what really fixed it (for checking only)")
     args = ap.parse_args()
     target = args.target.strip()
     if target[:1].lower() in ("s", "d") and target[1:].isdigit():
@@ -143,6 +143,8 @@ def main():
             if target in hidden:
                 print(f"Hidden reason (the worker never reads this): "
                       f"{hidden[target].get('true_cause', '?').replace('_', ' ')}")
+                if hidden[target].get("fixed_by"):
+                    print(f"What really fixed it: {hidden[target]['fixed_by'].replace('_', ' ')}")
         except (OSError, KeyError, ValueError):
             print("Hidden reason: not available.")
 

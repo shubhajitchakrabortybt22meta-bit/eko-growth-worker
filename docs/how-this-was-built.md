@@ -13,8 +13,11 @@ Claude wrote almost all of the Python code and the tests. It also wrote the firs
 - A friend and I did the five visits ourselves, around Kurali and Khuda Ali Sher, and filled in the answers. Those answers changed the worker: four new checks and new messages (build log E12, E13 and F15).
 - I set up the project on my laptop, got the Gemini API key and kept it there, ran the rules vs Gemini comparison and put the code on GitHub.
 
+- On 26 December I asked for a page where anyone can see what the worker does and click on a shop, instead of reading a terminal. Building it showed the worker bothering shops it had already fixed (build log F19).
+- I asked for a second debate from different sides, on what was still missing. It found that my money sum lost money, and that I hadn't said the 30-day test used no AI. Both are corrected now.
+
 ## What I checked
 - I ran it on my own laptop (Windows, Python 3.13): the tests, the morning check, a working day, the safety checks, the 30-day test and one shop's full story. I got the same numbers as in the README.
 - The rules vs Gemini comparison ran only on my laptop, because the key never leaves it.
 - I ran the second test world with Gemini reading the owners' real words. That run showed Gemini turning a refund complaint into a device problem, which led to the change in build log F17.
-- I looked at single shop stories (for example `python -m src.story S180`), not only the totals.
+- I looked at single shop stories (for example `python -m src.story S177`), not only the totals.

@@ -39,7 +39,7 @@ def shop_memory(worker_conn, shop_id):
         "SELECT run_date, diagnoser, top_cause, confidence FROM diagnoses WHERE shop_id = ? ORDER BY id DESC LIMIT 3",
         (shop_id,)).fetchall()
     actions = worker_conn.execute(
-        "SELECT run_date, action_id, cause, follow_up_on, outcome, notes FROM interventions "
+        "SELECT run_date, action_id, cause, follow_up_on, outcome, outcome_on, notes FROM interventions "
         "WHERE target = ? ORDER BY id DESC LIMIT 8", (shop_id,)).fetchall()
     waiting = worker_conn.execute(
         "SELECT action_id, status FROM approvals WHERE target = ? AND status IN ('pending', 'approved') "
@@ -51,9 +51,16 @@ def shop_memory(worker_conn, shop_id):
     }
 
 
-def shop_said(worker_conn, shop_id, as_of, days=30):
-    """Messages from the shop in the last 30 days, with what each was read to mean. Data, not instructions."""
-    since = (as_of - timedelta(days=days)).isoformat()
+def last_recovery(memory):
+    """The day the worker last found that a step had worked for this shop, or None."""
+    days = [a["outcome_on"] for a in memory["past_actions"] if a["outcome"] == "recovered" and a.get("outcome_on")]
+    return max(days) if days else None
+
+
+def shop_said(worker_conn, shop_id, as_of, days=30, after=None):
+    """Messages from the shop in the last 30 days, with what each was read to mean. Data, not instructions.
+    `after`: the day the shop last recovered. What it said before that is about a problem that is over."""
+    since = max((as_of - timedelta(days=days)).isoformat(), after or "")
     rows = worker_conn.execute(
         "SELECT date, channel, text, cause, wants_help, asks_money, reader FROM reply_readings "
         "WHERE shop_id = ? AND date >= ? ORDER BY date DESC LIMIT 5", (shop_id, since)).fetchall()

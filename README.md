@@ -4,8 +4,16 @@ My prototype for Eko's take-home assignment: an AI worker that looks after the m
 
 All the data here is made up or anonymised.
 
+**See it first:** open the [replay page](https://shubhajitchakrabortybt22meta-bit.github.io/eko-growth-worker/), or download this repo and double-click `docs/index.html`. Each shopfront is one shop, and its shutter comes down when it stops earning. Play the 30 days, then click any shop to read what the worker saw, thought, did and found.
+
+![200 made-up shops after 30 days, with the worker on the left and left alone on the right](docs/page.png)
+
 ## The problem
-Eko's income depends on about 1.5 lakh small shops using its services every day. Each shop brings in roughly Rs 190 a month (FY2025 revenue of about Rs 34.4 crore, spread over the shops and 12 months). When a shop slows down or stops, nobody may notice for weeks. By then the owner has often moved to a rival app, lost their distributor or let their Aadhaar KYC lapse. So the worker's job is to notice early, find the likely reason, take the cheapest safe step, check back and learn what works.
+A customer walks into a small shop and gives a fingerprint. The owner hands over cash from the customer's own bank account and earns a few rupees. That is an Aadhaar withdrawal (AePS). The same shops also send money home for people, pay bills and do recharges. About 1.5 lakh shops do this through Eko, and each brings Eko roughly Rs 190 a month (FY2025 revenue of about Rs 34.4 crore, spread over the shops and 12 months).
+
+When a shop slows down or stops, nobody may notice for weeks. By then the owner has often moved to a rival app, lost their distributor (the person who signed them up and looks after them) or let their Aadhaar KYC lapse. So the worker's job is to notice early, find the likely reason, take the cheapest safe step, check back and learn what works.
+
+I started out thinking the problem was that nobody notices. The shop owners I met taught me the other half: when something breaks, nobody answers.
 
 ## How it works
 ```mermaid
@@ -39,11 +47,12 @@ python -m src.approvals               # see what's waiting for a person; approve
 python -m evals.check_run             # scores the diagnoses and runs the safety checks
 python -m src.run_month               # 30 days against a pretend world, vs a comparison group
 python -m src.run_month --seeds 8     # the same, 8 times with different random draws: shows the range
-python -m src.story S180              # one shop's story: what the worker saw, thought, did and found
+python -m src.story S177              # one shop's story: what the worker saw, thought, did and found
+python -m src.frontend                # rebuilds the data behind the replay page, docs/index.html
 python -m evals.check_reply_reader    # how well shop messages are read, on wording never seen before
 python -m evals.compare_models        # rules vs Gemini on the same shops and messages (needs a key)
 python -m evals.check_field           # second test world: problems from the field visits, before and after
-python -m unittest discover tests     # 51 tests: guardrails, follow-ups, data gaps, field checks
+python -m unittest discover tests     # 62 tests: guardrails, follow-ups, data gaps, field checks, replay page
 ```
 
 `run_month` rebuilds the data and adds 30 days, so run `python -m src.simulator` again before the day-1 checks.
@@ -74,7 +83,7 @@ On the owners' real words from the field visits, it was a different story. In my
 
 ## What the worker does each day
 1. **Detect** (fixed rules). Who has stopped, gone dormant, is close to the 90-day AePS KYC limit, is earning less, has failing withdrawals, or is missing a product that similar shops earn from. Since the field visits it also checks whether withdrawals rise on rush days and money transfers carry on on Sundays the way they do at other shops nearby (if not, cash or app balance may be running out), whether transfers fail much more than normal, and whether withdrawals stopped dead while the rest of the shop carries on (a dead device). Before it judges single shops, it looks at groups: a district with broken data, a whole district down, or a distributor whose shops leave together. Days when a district's data was missing are left out of every comparison, so an old outage can't look like a slowdown.
-2. **Follow up.** For every action whose check-back date has come: did it work? It compares the shop with how a normal shop did that same week, so a busy pension week doesn't count as success. The results go into a learning table.
+2. **Follow up.** For every action whose check-back date has come: did it work? It compares the shop with how a normal shop did that same week, so the busy first week of a month doesn't count as success. The results go into a learning table.
 3. **Read shop replies** (rules or AI). What each message points to, whether the shop wants help, and whether it asks for money or credit. A request for help gets the call the message promised. A request for money goes to a person. The worker has no way to move money.
 4. **Diagnose** (rules or AI). The most likely causes, each with a confidence, with the evidence (facts in the data and the shop's own words) kept apart from the assumptions. If the data can't tell, it says "unknown".
 5. **Plan** (fixed rules). One or two actions from the approved playbook, cheapest first. What worked before for that cause moves up and what keeps failing moves down. When it isn't sure, it asks the shop. It waits while an earlier action or a person's decision is pending, and after two failed steps it hands the shop to a person.
@@ -84,16 +93,21 @@ On the owners' real words from the field visits, it was a different story. In my
 ## The 30-day test
 Half the shops, picked at random, are left alone as a comparison group. A pretend world (`src/world.py`, `config/world.json`) reacts to the worker: shops reply, fix their problem or ignore it, and some come back on their own. A pretend reviewer approves spending within a monthly budget.
 
-Latest run, counting only the shops that needed attention on day 1:
+One run moves by a few shops just by chance, so I ran the month 8 times with different random draws (`--seeds 8`):
 
-| | Worker | Comparison |
+| All 8 runs together | With the worker | Left alone |
 |---|---|---|
-| Stopped shops transacting again by day 30 | 17 of 25 | 5 of 17 |
-| Change in monthly commission per shop | +Rs 598 | -Rs 3 |
+| Stopped shops transacting again by day 30 | 110 of 169 (65%) | 55 of 167 (33%) |
+| Commission of the whole group, month on month | +11.3% | +2.5% |
+| Range over single runs, stopped shops back | 52% to 74% | 16% to 52% |
 
-- The actions cost Rs 4,821 for the month, most of it for 14 field visits.
-- When the worker said an action worked, the shop had really recovered 38 of 41 times. When it said an action didn't work, it was right 50 of 53 times.
-- A single run moves by a few shops just by chance. Over 8 runs with different random draws (`--seeds 8`), stopped shops came back 52% to 77% of the time with the worker, against 4% to 48% without it. The worker did better in all 8 runs, but one was nearly a tie.
+- The worker did better in 7 of the 8 runs and tied in one.
+- `run_month` shows the first of these, which is also the one closest to the average: 17 of 25 stopped shops back with the worker, 6 of 17 without it. The replay page shows the same run.
+- The actions cost about Rs 3,800 a month for the worker's 100 shops. Three quarters of that is field visits.
+- When the worker said an action worked, the shop had really recovered 232 of 261 times. When it said an action didn't work, it was right 366 of 375 times.
+- **It can't tell its own work from luck.** The pretend world knows why each shop really came back. Of the 110 shops that came back with the worker, 71 came back because of a step, 22 because their distributor returned, and 17 on their own. The worker often gave its own step the credit for those too (F23). That is why half the shops are left alone, and why the difference between the groups matters more than the worker's own count.
+- **No AI was used in these runs.** The rules did everything, including reading the replies, so anyone can repeat them without a key. `--reader gemini` lets Gemini read the replies.
+- **It rescues shops better than it grows them.** The message about a new service worked 14 of 85 times.
 
 What this does and doesn't show: the shop reactions are numbers I made up. So the test shows the loop works. The worker acts, checks back, learns, hands over and doesn't fool itself too often. It doesn't show how much real income the worker would add. That needs real shops and a pilot.
 
@@ -101,9 +115,9 @@ What this does and doesn't show: the shop reactions are numbers I made up. So th
 A friend and I visited five shop owners in late December 2026, around Kurali (Mohali district) and Khuda Ali Sher (near Chandigarh). Two had a working payment counter, one had a counter that had stopped, and two had none. The notes, with no names or numbers, are in `docs/field-notes.md`.
 
 What came up again and again:
-1. **Cash and app balance stop business more than anything a message can fix.** One owner runs out of cash by 2 pm on pension days and sends customers to the next town. Another has the cash but runs out of app balance on Sundays when banks are shut, and Sunday is one of his busiest days.
+1. **Cash and app balance stop business more than anything a message can fix.** One owner runs out of cash by 2 pm on rush days, when the women's scheme money arrives, and loses customers to the next town. Another has the cash but runs out of app balance on Sundays when banks are shut, and Sunday is one of his busiest days.
 2. **Trust is lost over failed transactions, not commission.** One owner left an app because of a single failed transfer that was never refunded and calls that nobody answered.
-3. **Generic messages get ignored.** Every owner wanted to know who is writing, to see their own numbers, and to know when someone will call or come. "Kya kuch badla hai?" gets ignored, and anything with a link or OTP looks like fraud.
+3. **Generic messages get ignored.** Every owner wanted something specific: who is writing, their own numbers, how much work it is, or which day someone will come. "Kya kuch badla hai?" gets ignored, and anything with a link or OTP looks like fraud.
 4. **A dead device looks like a shop that left.** There are no failed attempts in the data, because the owner stopped trying. His distributor had moved to another company and nobody told him whom to call.
 
 ## What the field changed
@@ -134,9 +148,11 @@ I added the field problems to a second test world first (`config/field_world.jso
 ## Expected business impact
 These are simple sums, with the assumptions stated.
 - Each active shop brings Eko about Rs 190 a month in revenue (FY2025 revenue of about Rs 34.4 crore ÷ about 1.5 lakh shops ÷ 12). That is revenue, not profit.
-- So the impact in a month is roughly the extra shops kept active × Rs 190. A shop kept active for a year is worth about Rs 2,300.
-- As an example only: if the worker keeps 1 extra shop active in every 100 each month, that is about 1,500 shops across the network, or roughly Rs 2.9 lakh a month (about Rs 34 lakh a year) before costs.
-- On the cost side, the 30-day test spent Rs 4,821 for the month across the worker's 100 shops, about Rs 48 a shop, mostly on field visits. I assumed a WhatsApp costs about Rs 1 and a call about Rs 15 (`config/playbook.json`). The AI cost of reading a message is small: about 240 tokens in and 36 out.
+- A shop kept active for a year is worth about Rs 2,300 to Eko.
+- On the cost side, the worker's actions cost about Rs 3,800 a month for 100 shops, or Rs 38 a shop. I assumed Rs 1 for a WhatsApp, Rs 15 for a call and Rs 250 for a visit (`config/playbook.json`). That leaves out the people who approve and call. The AI cost of reading a message is small: about 240 tokens in and 36 out.
+- **So it pays for itself only if it keeps about 1.7 extra shops active in every 100, every month, and each stays about a year.** At 1 extra shop in 100 it loses money.
+- In the made-up months it kept about 7 extra shops in every 100, which would pay back in about three months. That number comes from my own assumptions, so the real question is how many of Eko's shops go quiet each month. Only Eko's data can say.
+- Visits are three quarters of the cost, so the first thing to try is fewer of them: only for bigger shops, or when a call has already failed.
 - The field visits point to a second lever: shops that run out of cash or app balance turn away customers they already have. Again as an example: a shop doing 10 withdrawals on a normal day, whose rush days stay flat while other shops' rise by about 45%, turns away about 45 withdrawals a month. At Rs 8 each that is about Rs 360 a month for the shop, plus Eko's share. Nobody knows yet how common this is. The pilot should measure it.
 - The 30-day numbers come from a made-up world. The real number of extra shops kept active can only come from a pilot.
 
@@ -149,17 +165,21 @@ The question to answer: does the worker keep more real shops active than today's
 - **Two ideas from the field, each with its own comparison group:** for shops flagged as running out of cash, the distributor brings cash before the 1st. For shops flagged as running out of app balance, a reminder on Saturday and help to top up before Sundays and holidays. Measure rush-day withdrawals and Sunday transfers after a full month.
 - **Answer HELP the same day.** The owners were clear that a call next week is useless.
 - **People:** one growth person for about an hour a day for approvals and hand-overs. Calls and visits within the team's capacity, sized for the new checks, which add calls.
-- **At week 6:** expand to more regions, change it, or stop, based on these numbers.
+- **At week 6:** expand, change it, or stop. The line to beat is about 2 extra shops kept active in every 100 each month, because below that it costs more than it earns.
 
 ## What didn't work
 - **Keyword rules can't read real messages.** They understood 6 of 23 shop replies they had never seen. Gemini understood 20, so Gemini now reads the replies.
 - **Gemini guesses when it diagnoses.** It was wrong 23% of the time against 5% for the rules, and it rarely said "unknown". So the rules decide.
 - **A data outage looked like a slowdown** for two weeks after it ended, because missing days counted as zero (F13). I only found it by printing one district's full story. It's fixed and has tests.
-- **One 30-day run is noisy.** A small change moved the headline from 20 of 25 to 17 of 25. Now I report the range over 8 runs.
+- **One 30-day run is noisy.** Small changes moved the headline by three or four shops either way. Now I report 8 runs together, and the range.
+- **The worker kept bothering shops it had already fixed.** I saw it while building the replay page: a shop was back to normal and still got a call, because its 30-day total still included the gap (F19). Now a recovered shop is left alone unless something new goes wrong.
+- **It sent a how-to guide to a shop that had complained six times** (F20). Now a shop that has already complained gets a call.
+- **My first money sum lost money.** It counted what one extra shop in 100 would earn and not what the worker would cost at that size (F21). The section above now starts from the break-even point.
 - **The free Gemini tier was unreliable** on the night of the test, with "high demand" errors and timeouts. Every AI step falls back to the rules, and the comparison says when that happened.
 - **Small shops sit just below the lines.** The morning check missed 2 of 200 shops, both small and both just under a threshold.
 - **Before the field visits, the worker couldn't see three of the five problems the owners described**, and gave the wrong reason for the shops it did notice (second test world, above). Four of them now have checks. Customers moving to UPI is left to a product report.
-- **My messages would have been ignored.** I showed them to five owners and none would have acted on them as written (F15). They're rewritten now, but I haven't tested the new ones with owners yet.
+- **My messages were too general.** I showed them to five owners. Two would have replied the way the message asked. The others wanted to know which company it was, how much work it meant, or who would come and when (F15). They're rewritten now, but I haven't tested the new ones with owners yet.
+- **My favourite shop story was luck.** I was going to show a shop whose broken device was fixed after a visit. The chart showed the failures had stopped three days before the visit (F23). Now the page says what really brought each shop back.
 - **The first versions of the new checks flagged healthy shops by bad luck** once I tested them on 8 worlds and 5 mornings instead of one (F16). I fixed it with a test for chance.
 - **Gemini's lead disappeared on real words.** It beat the rules 20 to 6 on messages I wrote, but on the owners' own words it was 8 to 9, and once it sent a refund problem down the device path (F17). Now an AI reading that the data doesn't back leads to a call, not an action.
 - **A failed AI call hid behind the rules again.** In one field run most of Gemini's calls failed and its column quietly came out the same as the rules (F18). Now a failed reading is tried once more, and the report marks every answer where the rules stood in.
@@ -167,13 +187,16 @@ The question to answer: does the worker keep more real shops active than today's
 The full list, with dates, is in `docs/build-log.md`.
 
 ## What I'd improve next
-1. Score the cash and balance steps after a full month of rush days and Sundays. For now their follow-ups close without a score, because a 10-day check can't see a monthly pattern change.
-2. Read HELP replies during the day, not the next morning, so the call can come the same day.
-3. Notice a slow fall in one service while the others hold (customers moving to UPI), and report it by area to the product team, not to the shop.
-4. Put the real area manager's name in each message, and test the new messages with owners in Hindi and Punjabi.
-5. Tell the AI reader about the problems the playbook doesn't cover (refunds, UPI, doubts about an offer), so it can say so instead of forcing a known cause, and test it again on the owners' words.
-6. Replace the made-up shop reactions and costs with real ones from the pilot.
-7. Work through distributors where shops trust them more than a message from a company.
+1. Make sure somebody answers. Today the worker hands work to a team and moves on. It should also check that the call or visit happened, and go one level up if it didn't.
+2. Find shops that can fix each other. One owner I met runs out of cash, and another has spare cash but runs out of app balance. Every withdrawal turns a shop's cash into balance, and every transfer turns balance into cash, so nearby shops could swap. Eko would first have to check the rules on shops passing balance to each other.
+3. Leave a few shops alone for each kind of step, not just one group overall. Then a step counts as a success only if it beats luck.
+4. Try an open-weight model for reading replies, on the same messages as Gemini.
+5. Score the cash and balance steps after a full month of rush days and Sundays. For now their follow-ups close without a score, because a 10-day check can't see a monthly pattern change.
+6. Read HELP replies during the day, not the next morning, so the call can come the same day.
+7. Notice a slow fall in one service while the others hold (customers moving to UPI), and report it by area to the product team, not to the shop.
+8. Put the real area manager's name in each message, and test the new messages with owners in Hindi and Punjabi.
+9. Tell the AI reader about the problems the playbook doesn't cover (refunds, UPI, doubts about an offer), so it can say so instead of forcing a known cause, and test it again on the owners' words.
+10. Replace the made-up shop reactions and costs with real ones from the pilot.
 
 ## Guardrails
 These are enforced in code, not just asked for in a prompt.
@@ -208,7 +231,7 @@ prompts/    what the AI is told: its instructions and background about the busin
 src/        simulator and worker code
 evals/      scripts that score the worker against the hidden truth
 tests/      tests for the guardrails, follow-ups, data gaps and field checks
-docs/       checklist, field guide, field notes, build log, model comparison, field test, how this was built
+docs/       replay page (index.html), checklist, field guide, field notes, build log, model comparison, field test, how this was built
 data/       generated data (rebuild with the simulator)
 reports/    daily reports and run logs
 ```

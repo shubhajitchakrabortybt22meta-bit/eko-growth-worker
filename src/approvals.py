@@ -36,7 +36,7 @@ def decide(conn, approval_id, approve, by, note="", quiet=False):
     today = date.fromisoformat(row["run_date"])
     status = "approved" if approve else "rejected"
     conn.execute("UPDATE approvals SET status = ?, decided_by = ?, decided_on = ?, note = ? WHERE id = ?",
-                 (status, by, date.today().isoformat(), note, approval_id))
+                 (status, by, row["run_date"], note, approval_id))  # the test world's date, not the computer's clock
     conn.commit()
     store.audit(conn, row["run_date"], row["idem_key"], row["target"], row["action_id"], status,
                 {"by": by, "note": note})

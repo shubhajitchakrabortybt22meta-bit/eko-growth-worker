@@ -2,6 +2,8 @@
 
 What I assumed, what I tried, what failed and what I learnt, written down as I went. Newest entries are at the bottom of each section.
 
+"I" in this log means me working with Claude. Claude wrote almost all of the code and ran most of the tests. `docs/how-this-was-built.md` says which decisions were mine.
+
 ## Assumptions
 
 | # | Assumption | Source | Status |
@@ -90,6 +92,12 @@ On my laptop I ran the second test world with Gemini reading the replies (`pytho
 
 In that run, the shop with the refund complaint was sent a device support call (F17). A later clean run (18:09) gave Gemini exactly the same answers on all 13 quotes, so this isn't chance.
 
+**E15 (26 Dec): the 30 days again, after two fixes and with the whole group counted.**
+Two fixes (F19 and F20) changed how the worker behaves, so I ran all 8 months again. This time I also counted every shop in each group, not only the ones in trouble, because Eko's brief asks for month-on-month growth of the whole portfolio.
+Result, all 8 runs together: 110 of 169 stopped shops (65%) were transacting again with the worker, against 55 of 167 (33%) without it. Single runs were 52% to 74% against 16% to 52%. The worker did better in 7 runs and tied in one. The whole group's commission grew 11.3% month on month with the worker and 2.5% without it. The actions cost about Rs 3,800 a month for 100 shops. The run shown by default gives 17 of 25 against 6 of 17, and it is the one closest to the average.
+Day-1 detection (198 of 200) and diagnosis (56 right, 18 unknown, 4 wrong) didn't change, and neither did what the field test finds. These numbers replace the ones in E6, E7 and E10, which I left as they were. They still come from shop reactions I made up, and these runs used rules only, no AI.
+The growth side is weak: the message about a new service worked 14 of 85 times.
+
 ## Failures
 
 **F1:** S007, a small shop losing business to a rival, was missed. Its earnings fell to 75% of last month and 67% of three months ago, just above both thresholds (75% and 65%). Slow declines in small shops can hide under the lines.
@@ -120,7 +128,7 @@ In that run, the shop with the refund complaint was sent a device support call (
 
 **F14:** The free Gemini tier was unreliable on 25 Dec: HTTP 503 "high demand" errors on the fast model, and timeouts on every call to the stronger one. Nothing broke, because every AI call has a rules fallback. But it means the AI columns can quietly turn into the rules. The comparison now prints a progress line every 10 calls, stops calling a model after its first 5 calls all fail, and says in the results when the rules stood in.
 
-**F15 (late Dec):** My messages would have been ignored. I showed each owner one of the worker's WhatsApp messages, and none of them would have acted on it as written. B wanted to know who was writing first ("Pehle batao kaunsi company ho"), and the Rs 1,200 in the message had nothing to do with his business. C said: "'Kya kuch badla hai' likhoge to ignore, tumhe pata hona chahiye." D wanted to know how many bills it would take and how long each one takes, not just an earnings number. A said a HELP reply is only worth it if the call comes the same day, and that anything with a link or OTP is fraud.
+**F15 (late Dec):** My messages were too general. I showed each owner one of the worker's WhatsApp messages. A and E would have replied the way it asked. B, C and D would not. B wanted to know who was writing first ("Pehle batao kaunsi company ho"), and the Rs 1,200 in the message had nothing to do with his business. C said: "'Kya kuch badla hai' likhoge to ignore, tumhe pata hona chahiye." D wanted to know how many bills it would take and how long each one takes, not just an earnings number. A said a HELP reply is only worth it if the call comes the same day, and that anything with a link or OTP is fraud.
 So now every message says it is from Eko and who is writing, uses the shop's own numbers (how many withdrawals failed out of how many, last week against a usual week), names the likely problems instead of asking "has something changed?", promises a call within 24 hours, and says Eko never asks for an OTP, PIN or link. New-service offers give the number of transactions a day, the minutes each one takes and the setup cost, and offer a visit to show how it works. I haven't tested the new messages with owners yet.
 
 **F16 (26 Dec):** The first versions of the new checks flagged healthy shops by bad luck. On one test world they looked clean. But on 8 worlds, each checked on 5 different mornings, the transfer-failure check flagged 4 healthy shops and the Sunday check 2. The cash check flagged shops that had stopped for a while, or had a device problem, in the middle of the 12 weeks. The dead-device check fired on shops that had just come back from a full stop.
@@ -130,6 +138,18 @@ The fixes: rush days are compared with the rest of the same month; only shops op
 The fix: an AI reading now counts in full only when something in the data points the same way. If nothing does, it becomes a reason to call and ask, not to act (`src/diagnose.py`). Keyword readings work as before, so none of the normal numbers changed. I replayed Gemini's readings from that run through the new code: the refund shop now gets a call to ask, the balance shop is named correctly, and no wrong step is sent. Then I ran it for real again (17:58). Gemini read the same refund message as a device problem again, and this time the worker called to ask. In a third run (18:09) Gemini read it as a balance problem, and the worker asked again. So Gemini's reading of the same words can change from run to run, which is one more reason not to let one reading decide on its own. There are tests for it.
 
 **F18 (26 Dec):** In that second field run, Gemini's column for the owners' quotes came out exactly the same as the rules on all 13, including answers it had got right in the first run. Almost certainly its calls were failing ("high demand" again) and the rules were standing in, but the report didn't say so. It's the same trap as F14. Now a failed reading is tried once more after a short wait, the quotes are read a few seconds apart, and the report marks every answer where the rules stood in.
+
+**F19 (26 Dec):** The worker kept bothering shops it had already fixed. I built a page that replays the 30 days, clicked on S130, and saw it get the same offer again on the day the worker marked it as recovered. A shop that was shut for three weeks still has a low 30-day total for weeks after it is back, so it kept being flagged. In one 30-day run, 16 steps went to shops that were earning normally again. Now, if the last step worked and last week was a normal week, the worker leaves the shop alone unless something new goes wrong. It also ignores what the shop said before it recovered. There are tests for both.
+
+**F20 (26 Dec):** The worker answered six complaints with a how-to guide. S180 had raised six device tickets in 60 days. The worker sent it a WhatsApp with steps to fix the device, and only called ten days later, because the cheapest step comes first. The shop owners I met had told me what hurts most is that nobody answers. Now a shop with two or more device tickets in 30 days gets a call straight away.
+
+**F21 (26 Dec):** My money sum lost money and I hadn't noticed. The README said 1 extra shop kept in every 100 would bring Eko Rs 2.9 lakh a month. At my own costs, running the worker for all those shops would have cost more than Rs 50 lakh a month. The README now starts from the break-even point, about 1.7 extra shops in every 100 each month.
+
+**F22 (26 Dec):** A false alarm in my own safety check. After a 30-day run it said shops in the district with missing data had been contacted. They had, but only after the data came back, which is right. The check now looks only at the days when the data was missing.
+
+**F23 (26 Dec):** My favourite shop story was luck. At S147, 42 of every 100 withdrawals were failing. The worker asked support to call, saw no change ten days later, got a visit approved, and marked the visit as a success. I had picked it as the first story to show. Then I made a chart of it for my slides and saw that the failures had stopped on 28 December, three days before the visit was approved. The pretend world's answer key says the shop got it fixed by itself.
+So I checked every success against the answer key, over all 8 runs. Of the 110 stopped shops that came back with the worker, 71 came back because of a step, 22 because their distributor returned after Eko's team talked to him, and 17 on their own. Of the 261 steps the worker marked as working, 55 were for shops that came back by themselves or with their distributor.
+The page now says what really brought each shop back, `run_month` prints the split, and a test makes sure the stories shown first are not luck. The example is now S177, where the visit did fix the device. The worker itself is unchanged and still can't tell. With real shops nobody has an answer key, so the only way to know is a group left alone (L5, L7). A small fix for later: look at the last three days before paying for a visit. At S147 they were already clean, and the visit cost Rs 250 for nothing.
 
 ## Learnings
 
@@ -160,3 +180,9 @@ The fix: an AI reading now counts in full only when something in the data points
 **L13:** Not every problem is the worker's to fix. Customers moving to UPI is a product question for Eko. The worker can't see it yet, and it shouldn't message the shop about it. It belongs in a monthly report to the product team, by area.
 
 **L14:** Test the AI on real words, not only on messages I wrote. On my own test messages Gemini was far ahead (20 of 23 against 6). On the owners' real words it was level (8 against 9), because real messages are often about something that isn't on the list, and that is exactly where the AI guesses. So the AI's reading is evidence, and the rules decide how much it counts.
+
+**L15:** Nobody answers. I started with "nobody notices when a shop goes quiet". The visits showed the other half: one owner left an app because nobody took his calls, and another's distributor doesn't pick up. The worker now calls a shop that has already complained. The next step is for it to check that our own teams did what it asked them to do.
+
+**L16:** Look at it the way a user would. F19 was invisible in every score, and obvious after two minutes of clicking on shops. It's the same lesson as L8.
+
+**L17:** Do the money sum from the cost side first. It is easy to write down what one more shop earns and forget what it costs to look after the other 99.
