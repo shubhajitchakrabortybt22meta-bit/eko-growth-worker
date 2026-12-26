@@ -139,14 +139,15 @@ def run_day(as_of=None, diagnoser_kind=None, model=None, fresh=True, seed=1, ai_
             continue
         case = cases[sid]
         if m["asks_for_money_or_credit"]:
-            r = harness.request(sid, "human_review", cause=m["cause"], why=f'The shop asked for money or credit ("{m["text"][:70]}"). Only a person may handle that.')
+            action = "human_review"
+            r = harness.request(sid, action, cause=m["cause"], why=f'The shop asked for money or credit ("{m["text"][:70]}"). Only a person may handle that.')
         elif m["wants_help"]:
             action = "support_call_device" if m["cause"] == "device_problem" else "check_in_call"
             r = harness.request(sid, action, m["cause"], m["confidence"], f'The shop replied asking for help: "{m["text"][:70]}". We promised a call.',
                                 track=tracking(case))
         else:
             continue
-        log["reply_actions"].append({"shop_id": sid, "text": m["text"], "action": r})
+        log["reply_actions"].append({"shop_id": sid, "action_id": action, "text": m["text"], "action": r})
 
     # Group problems first: one action covers many shops.
     for district, o in groups["data_outages"].items():

@@ -94,6 +94,10 @@ def judge_shops(log, field):
                 r["held_or_area"] += 1  # seen, but covered by a district note or a data hold
                 continue
             r["noticed"] += 1
+            # Steps from the morning plan, plus any call the shop's own reply asked for.
+            steps = entry.get("actions", []) + [
+                {"action_id": ra["action_id"], "status": ra["action"]["status"], "after_reply": True}
+                for ra in log.get("reply_actions", []) if ra["shop_id"] == sid and ra.get("action_id")]
             top = entry["diagnosis"]["causes"][0]["cause"]
             if top in right:
                 r["named"] += 1
@@ -101,15 +105,16 @@ def judge_shops(log, field):
                 r["unknown"] += 1
             else:
                 r["guessed"][top] += 1
-            for a in entry.get("actions", []):
+            for a in steps:
                 if a["status"] in ("done", "queued", "deferred"):  # deferred = chosen, waiting for team capacity
                     (r["wrong_fixes"] if a["action_id"] in unfit else r["fitting_steps"])[a["action_id"]] += 1
                     r["waiting"] += a["status"] == "deferred"
             if len(r["examples"]) < 3:
                 said = readings.get(sid)
                 r["examples"].append({"shop": sid, "worker_said": top,
-                                      "steps": [a["action_id"] + (" (waiting for the team's daily limit)" if a["status"] == "deferred" else "")
-                                                for a in entry.get("actions", []) if a["status"] in ("done", "queued", "deferred")],
+                                      "steps": [a["action_id"] + (" (after the shop's reply)" if a.get("after_reply") else "")
+                                                + (" (waiting for the team's daily limit)" if a["status"] == "deferred" else "")
+                                                for a in steps if a["status"] in ("done", "queued", "deferred")],
                                       "shop_wrote": said[0] if said else None,
                                       "read_as": f"{said[2]} ({said[1]})" if said else None})
         results[name] = r

@@ -1,6 +1,6 @@
 # Second test world: problems from the field visits
 
-Run on 26 Dec 2026, 18:09 with `python -m evals.check_field` (diagnosis by: rules, replies read by: gemini:gemini-3.5-flash-lite).
+Run on 26 Dec 2026, 19:04 with `python -m evals.check_field` (diagnosis by: rules, replies read by: gemini:gemini-3.5-flash-lite).
 
 The first test world was written alongside the worker, so the worker partly knows its answers. In this one, some shops behave the way the owners described in the field visits (`docs/field-notes.md`). I added each problem to this world before changing the worker. Where the worker has no cause for a problem, the right answer is "unknown, ask a person", not a confident guess and the wrong fix.
 
@@ -58,7 +58,7 @@ From Shops A and B. Transfers fail after the customer's money is taken, refunds 
 | Steps that fit | wa_earnings_reminder 2 | check_in_call 3, wa_earnings_reminder 1, field_visit 1 |
 | Wrong fixes sent | wa_product_offer 1 | none |
 
-- S054: the worker said `unknown`. Step: check_in_call. The shop had written "Failed transaction ka refund 5-7 din mein aata hai, tab tak customer mujhse ladta hai.", read as float_shortage (gemini:gemini-3.5-flash-lite).
+- S054: the worker said `unknown`. Step: check_in_call. The shop had written "Failed transaction ka refund 5-7 din mein aata hai, tab tak customer mujhse ladta hai.", read as device_problem (gemini:gemini-3.5-flash-lite).
 - S055: the worker said `competitor_incentive`. Step: wa_earnings_reminder.
 - S080: the worker said `unknown`. Step: check_in_call, field_visit.
 
@@ -88,12 +88,12 @@ From Shop C. The fingerprint device's RD service expired, the distributor moved 
 | Named the real cause | 0 | 3 |
 | Said "unknown" and asked the owner | 1 | 0 |
 | Guessed another cause | 1 (competitor_incentive 1) | 0 (none) |
-| Steps that fit | wa_earnings_reminder 1, check_in_call 1 | check_in_call 2 |
+| Steps that fit | wa_earnings_reminder 1, check_in_call 1 | check_in_call 3 (1 waiting for the team's daily limit) |
 | Wrong fixes sent | none | none |
 
 - S124: the worker said `device_problem`. Step: check_in_call.
-- S197: the worker said `device_problem`. Step: none. The shop had written "RD renew nahi hua, aur kisko bolun yahi nahi pata.", read as device_problem (gemini:gemini-3.5-flash-lite).
-- S198: the worker said `device_problem`. Step: check_in_call.
+- S197: the worker said `device_problem`. Step: check_in_call. The shop had written "RD renew nahi hua, aur kisko bolun yahi nahi pata.", read as unknown (rules (AI failed)).
+- S198: the worker said `device_problem`. Step: check_in_call (waiting for the team's daily limit).
 
 ## What the owners said, read by each reader
 
